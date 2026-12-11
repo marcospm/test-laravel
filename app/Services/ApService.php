@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Policia;
 use App\Support\Ausencias;
 use App\Support\Avisos;
-use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
@@ -16,20 +15,13 @@ use Illuminate\Support\Facades\DB;
  * Asuntos personales (AP). Mismas reglas que js/services/apService.js.
  * Aprobar / rechazar / cancelar pasan por app_resolver_ausencia (SQL), como en la app original.
  */
-class ApService
+class ApService extends AusenciaService
 {
     public const TABLA = 'app_solicitudes_ap';
 
-    public function __construct(
-        private Reglas $reglas,
-        private Ausencias $ausencias,
-        private Avisos $avisos,
-    ) {}
+    public const KIND = 'ap';
 
-    public function find(int $id): ?object
-    {
-        return DB::table(self::TABLA)->where('id', $id)->first();
-    }
+    public const COLECCION = 'solicitudesAp';
 
     /** Días de AP del año: cuota propia del agente > cuota anual > valor por defecto. */
     public function totalDias(Policia $p, int $anio): int
@@ -104,29 +96,9 @@ class ApService
         $this->ausencias->assertSinConflictos('ap', (int) $user->id, $fecha);
         $this->assertCuota($user, $fecha);
 
-        $id = ComoUsuario::run($user, function () use ($user, $fecha, $turnoCuadrante, $motivo) {
-            $id = $this->ausencias->siguienteId(self::TABLA, 'solicitudesAp');
-            DB::table(self::TABLA)->insert([
-                'id' => $id,
-                'solicitante_id' => $user->id,
-                'fecha' => $fecha,
-                'turno' => $turnoCuadrante,
-                'motivo' => $motivo,
-                'estado' => 'pendiente_aprobacion',
-                'creado_en' => now(),
-            ]);
-
-            return $id;
-        });
-
-        // Admin y supervisor: su propia AP queda aprobada al momento.
-        if ($user->isAdmin() || $user->isSupervisor()) {
-            try {
-                return $this->aprobar($user, $id);
-            } catch (ErrorNegocio $e) {
-                $e->solicitudId = $id;
-                throw $e;
-            }
+        $id = $this->insertar($user, ['fecha' => $fecha, 'turno' => $turnoCuadrante, 'motivo' => $motivo]);
+        if ($aprobada = $this->autoaprobar($user, $id)) {
+            return $aprobada;
         }
 
         $s = $this->find($id);
@@ -151,48 +123,13 @@ class ApService
         return $s;
     }
 
-    public function puedeVer(Policia $user, int $solicitanteId): bool
-    {
-        if ($user->isAdmin() || $user->isSupervisor() || (int) $user->id === $solicitanteId) {
-            return true;
-        }
 
-        return (int) Policia::whereKey($solicitanteId)->value('depende_de_id') === (int) $user->id;
-    }
 
-    private function esResponsable(object $s, Policia $user): bool
-    {
-        if ($user->isAdmin() || $user->isSupervisor()) {
-            return true;
-        }
-        $sol = Policia::find($s->solicitante_id);
 
-        return $sol && ! $sol->isAdmin() && (int) $sol->depende_de_id === (int) $user->id;
-    }
-
-    public function puedeAprobar(object $s, Policia $user): bool
-    {
-        return $s->estado === 'pendiente_aprobacion' && $this->esResponsable($s, $user);
-    }
-
-    public function puedeCancelar(object $s, Policia $user): bool
-    {
-        if (! in_array($s->estado, Ausencias::ACTIVOS, true)) {
-            return false;
-        }
-
-        return (int) $s->solicitante_id === (int) $user->id || $this->esResponsable($s, $user);
-    }
 
     public function aprobar(Policia $user, int $id): object
     {
-        $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
-        if ($s->estado !== 'pendiente_aprobacion') {
-            throw new ErrorNegocio('El estado de la solicitud no permite esta acción.');
-        }
-        if (! $this->puedeAprobar($s, $user)) {
-            throw new ErrorNegocio('No tienes permiso para aprobar esta solicitud.');
-        }
+        $s = $this->cargarPendiente($id, $user, 'aprobar');
         $sol = Policia::find($s->solicitante_id);
         if (! $sol || ! $s->fecha || ! $s->turno) {
             throw new ErrorNegocio('La solicitud no tiene datos completos.');
@@ -222,15 +159,22 @@ class ApService
         return $s;
     }
 
+    /** Anula una AP aprobada (p. ej. Art. 23, tras la baja de un compañero del grupo). */
+    public function anularAprobada(Policia $actor, int $id, string $motivo): void
+    {
+        $s = $this->find($id);
+        if (! $s || $s->estado !== 'aprobada') {
+            return;
+        }
+        $this->resolver($actor, $id, 'cancelar', $motivo);
+        $s = $this->find($id);
+        $this->avisos->campana((int) $s->solicitante_id, 'warning',
+            'Tu AP del '.Fechas::corta($s->fecha).' ha quedado sin efecto: '.($s->motivo_cancelacion ?: $motivo), "/ap/{$id}", 'ap');
+    }
+
     public function rechazar(Policia $user, int $id, string $motivo): object
     {
-        $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
-        if ($s->estado !== 'pendiente_aprobacion') {
-            throw new ErrorNegocio('El estado de la solicitud no permite esta acción.');
-        }
-        if (! $this->puedeAprobar($s, $user)) {
-            throw new ErrorNegocio('No tienes permiso para rechazar esta solicitud.');
-        }
+        $s = $this->cargarPendiente($id, $user, 'rechazar');
         if (trim($motivo) === '') {
             throw new ErrorNegocio('Indica el motivo del rechazo.');
         }
@@ -254,13 +198,7 @@ class ApService
 
     public function cancelar(Policia $user, int $id, string $motivo): object
     {
-        $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
-        if (! $this->puedeCancelar($s, $user)) {
-            throw new ErrorNegocio('No tienes permiso para cancelar esta solicitud.');
-        }
-        if (trim($motivo) === '') {
-            throw new ErrorNegocio('Indica el motivo de la cancelación.');
-        }
+        $s = $this->cargarCancelable($id, $user, $motivo);
         $porSolicitante = (int) $s->solicitante_id === (int) $user->id;
 
         $this->resolver($user, $id, 'cancelar', $motivo);
@@ -287,19 +225,5 @@ class ApService
         return $s;
     }
 
-    /** Transacción SQL de la app original: cambia la solicitud y los días del cuadrante a la vez. */
-    private function resolver(Policia $user, int $id, string $accion, ?string $motivo = null): void
-    {
-        ComoUsuario::run($user, fn () => DB::select(
-            'select public.app_resolver_ausencia(?, ?, ?, ?) as r',
-            ['ap', $id, $accion, $motivo !== null ? trim($motivo) : null],
-        ));
-    }
 
-    private function lineaMotivo(object $s): ?string
-    {
-        $m = trim((string) $s->motivo);
-
-        return $m !== '' ? "📝 Motivo: {$m}" : null;
-    }
 }

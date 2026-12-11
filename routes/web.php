@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\ApController;
+use App\Http\Controllers\BajaController;
+use App\Http\Controllers\CompensacionController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
@@ -23,15 +25,21 @@ Route::middleware('auth')->group(function () {
     Route::post('/perfil/antiguedad', [PerfilController::class, 'antiguedad'])->name('perfil.antiguedad');
     Route::post('/perfil/password', [PerfilController::class, 'password'])->name('perfil.password')->middleware('throttle:5,1');
 
-    // Asuntos personales (AP)
-    Route::get('/ap', [ApController::class, 'index'])->name('ap.index');
-    Route::get('/ap/nueva', [ApController::class, 'create'])->name('ap.create');
-    Route::get('/ap/turnos', [ApController::class, 'turnos'])->name('ap.turnos');
-    Route::post('/ap', [ApController::class, 'store'])->name('ap.store');
-    Route::get('/ap/{id}', [ApController::class, 'show'])->whereNumber('id')->name('ap.show');
-    Route::post('/ap/{id}/aprobar', [ApController::class, 'aprobar'])->whereNumber('id')->name('ap.aprobar');
-    Route::post('/ap/{id}/rechazar', [ApController::class, 'rechazar'])->whereNumber('id')->name('ap.rechazar');
-    Route::post('/ap/{id}/cancelar', [ApController::class, 'cancelar'])->whereNumber('id')->name('ap.cancelar');
+    // Ausencias: AP, compensación y bajas (mismas pantallas y acciones).
+    foreach (['ap' => ApController::class, 'compensacion' => CompensacionController::class, 'bajas' => BajaController::class] as $ruta => $ctrl) {
+        Route::prefix($ruta)->name("{$ruta}.")->controller($ctrl)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/nueva', 'create')->name('create');
+            Route::get('/turnos', 'turnos')->name('turnos');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+            Route::post('/{id}/aprobar', 'aprobar')->whereNumber('id')->name('aprobar');
+            Route::post('/{id}/rechazar', 'rechazar')->whereNumber('id')->name('rechazar');
+            Route::post('/{id}/cancelar', 'cancelar')->whereNumber('id')->name('cancelar');
+        });
+    }
+    Route::get('/bajas/{id}/editar', [BajaController::class, 'edit'])->whereNumber('id')->name('bajas.edit');
+    Route::post('/bajas/{id}/editar', [BajaController::class, 'update'])->whereNumber('id')->name('bajas.update');
 
     Route::get('/modulo/{modulo}', [DashboardController::class, 'pendiente'])->name('modulo.pendiente');
 

@@ -21,6 +21,25 @@ class Reglas
         ];
     }
 
+    public function compensacion(): array
+    {
+        $r = (array) ($this->state->rules()['compensacion'] ?? []);
+
+        return ['minAgentesEnTurno' => self::nonNegInt($r['minAgentesEnTurno'] ?? null, 1)];
+    }
+
+    /** Festivo oficial o evento de alta asistencia marcado en Configuraciones. */
+    public function esDiaEspecial(string $fecha): bool
+    {
+        foreach ((array) ($this->state->rules()['diasEspeciales'] ?? []) as $d) {
+            if (substr((string) ($d['fecha'] ?? ''), 0, 10) === substr($fecha, 0, 10)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** @return array{inicio:?string, fin:?string} */
     public function santAntoni(): array
     {

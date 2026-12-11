@@ -18,14 +18,15 @@ class Avisos
     public function __construct(private Reglas $reglas) {}
 
     /** Aviso en la campana. $clave: ap, bajas, vacaciones, cambios… (NOTIF_MENU_KEYS). */
-    public function campana(int $policiaId, string $tipo, string $mensaje, ?string $hash, string $clave): void
+    public function campana(int $policiaId, string $tipo, string $mensaje, ?string $hash, ?string $clave): void
     {
         $prefs = $this->reglas->prefsAvisos($policiaId);
-        if (! $prefs['appEnabled'] || ($prefs['appByKey'][$clave] ?? true) === false) {
+        if (! $prefs['appEnabled'] || ($clave !== null && ($prefs['appByKey'][$clave] ?? true) === false)) {
             return;
         }
         try {
-            DB::table('app_notificaciones')->insert([
+            // Dentro de otra transacción va en un savepoint: si falla, no aborta lo demás.
+            DB::transaction(fn () => DB::table('app_notificaciones')->insert([
                 'id' => 'n_'.base_convert((string) (int) (microtime(true) * 1000), 10, 36).'_'.substr(bin2hex(random_bytes(4)), 0, 6),
                 'user_id' => $policiaId,
                 'type' => $tipo,
@@ -33,7 +34,7 @@ class Avisos
                 'hash' => $hash,
                 'created_at' => now(),
                 'read' => false,
-            ]);
+            ]));
         } catch (Throwable $e) {
             Log::warning('No se pudo guardar el aviso', ['error' => $e->getMessage()]);
         }
@@ -57,6 +58,21 @@ class Avisos
         $dest = trim((string) $p->nombre) !== '' ? "Nº {$num} · ".trim($p->nombre) : "Nº {$num}";
 
         return $this->enviar($chat, "👤 Para: {$dest}\n\n".trim($texto), $teclado);
+    }
+
+    /** Aviso en la campana a todo el plantel activo (notifyPlantel). */
+    public function campanaPlantel(string $tipo, string $mensaje, ?string $hash, ?string $clave, ?int $excluir = null): void
+    {
+        $ids = DB::table('policias')
+            ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
+            ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
+            ->whereRaw("lower(coalesce(username, '')) <> 'admin' and lower(coalesce(nombre, '')) <> 'admin'")
+            ->pluck('id');
+        foreach ($ids as $id) {
+            if ((int) $id !== $excluir) {
+                $this->campana((int) $id, $tipo, $mensaje, $hash, $clave);
+            }
+        }
     }
 
     /** @param iterable<Policia> $policias */
