@@ -18,6 +18,7 @@ use App\Http\Controllers\HojaHorasExtraController;
 use App\Http\Controllers\PrioridadController;
 use App\Http\Controllers\TurnoEspecificoController;
 use App\Http\Controllers\ProlongacionController;
+use App\Http\Controllers\SugerenciaController;
 use App\Http\Controllers\TurnoExtraController;
 use App\Http\Controllers\WebController;
 use App\Http\Controllers\VacacionesController;
@@ -41,6 +42,15 @@ Route::middleware('auth')->group(function () {
     Route::post('/perfil/telegram/probar', [PerfilController::class, 'probarTelegram'])->name('perfil.telegram.probar')->middleware('throttle:5,1');
     Route::post('/perfil/antiguedad', [PerfilController::class, 'antiguedad'])->name('perfil.antiguedad');
     Route::post('/perfil/password', [PerfilController::class, 'password'])->name('perfil.password')->middleware('throttle:5,1');
+
+    // Buzón de sugerencias
+    Route::prefix('sugerencias')->name('sugerencias.')->controller(SugerenciaController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->middleware('throttle:10,1')->name('store');
+        Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+        Route::post('/{id}', 'update')->whereNumber('id')->name('update');
+        Route::post('/{id}/eliminar', 'destroy')->whereNumber('id')->name('destroy');
+    });
 
     // Notificaciones
     Route::get('/notificaciones', [NotificacionController::class, 'index'])->name('notificaciones');
