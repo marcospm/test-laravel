@@ -24,8 +24,10 @@ class BajaController extends AusenciaController
             'ruta' => 'bajas', 'modo' => 'rango', 'clave' => 'baja', 'excluir' => 'bajaId',
             'titulo' => 'Bajas', 'corto' => 'Baja', 'nueva' => 'Nueva baja',
             'boton' => 'Nueva baja', 'aplicada' => 'Si se aprueba, los turnos del periodo se marcan como baja',
-            'creada' => 'Solicitud de baja creada.', 'creadaAprobada' => 'Baja creada y aprobada.',
-            'aprobada' => 'Baja aprobada y aplicada.', 'confirmarAprobar' => '¿Aprobar esta baja?',
+            'flujoAprobacion' => true,
+            'creada' => 'Solicitud de baja creada. Queda pendiente hasta que la apruebe tu responsable.',
+            'creadaAprobada' => 'Baja creada y aprobada.',
+            'aprobada' => 'Baja aprobada y aplicada.', 'confirmarAprobar' => '¿Aprobar y aplicar esta baja?',
             'confirmarCancelarAprobada' => '¿Cancelar la baja aprobada? Se restaurarán los turnos de trabajo.',
         ];
     }

@@ -88,9 +88,9 @@
             @endif
             @if ($puedeCancelar)
                 <details class="accion-motivo">
-                    <summary class="btn btn-secondary">Cancelar solicitud</summary>
+                    <summary class="btn btn-secondary">{{ $aprobada ? 'Deshacer' : 'Eliminar solicitud' }}</summary>
                     <form method="POST" action="{{ route($ruta.'.cancelar', $s->id) }}" class="card" style="margin-top:0.5rem"
-                          onsubmit="return confirm(@js($aprobada ? $cfg['confirmarCancelarAprobada'] : '¿Cancelar la solicitud?'))"><div class="card-body">
+                          onsubmit="return confirm(@js($aprobada ? $cfg['confirmarCancelarAprobada'] : '¿Eliminar esta solicitud?'))"><div class="card-body">
                         @csrf
                         <label class="form-label" for="motivo-cancelacion">Motivo de la cancelación</label>
                         <textarea class="form-control" id="motivo-cancelacion" name="motivo" rows="2" required></textarea>

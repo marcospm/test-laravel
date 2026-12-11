@@ -153,12 +153,21 @@ class MaterialService
     {
         $c = self::cfg($tipo);
         $s = $this->cargar($tipo, $id);
-        if ($s->estado !== 'pendiente_aprobacion' || (int) $s->solicitante_id !== (int) $u->id) {
-            throw new ErrorNegocio('Solo el solicitante puede cancelar una petición pendiente.');
+        $pendiente = $s->estado === 'pendiente_aprobacion';
+        $suya = (int) $s->solicitante_id === (int) $u->id;
+        if ($s->estado === 'aprobada') {
+            if (! $u->isAdmin()) {
+                throw new ErrorNegocio('Solo un administrador puede deshacer una petición ya aprobada.');
+            }
+        } elseif (! $pendiente || (! $suya && ! $u->isAdmin())) {
+            throw new ErrorNegocio('Solo se puede eliminar una petición que todavía está solicitada.');
         }
-        ComoUsuario::autorizado($u, fn () => DB::table($c['tabla'])->where('id', $id)->where('estado', 'pendiente_aprobacion')->update(['estado' => 'cancelada']));
+        ComoUsuario::autorizado($u, fn () => DB::table($c['tabla'])->where('id', $id)->where('estado', $s->estado)->update(['estado' => 'cancelada']));
+        if ((int) $s->solicitante_id !== (int) $u->id) {
+            $this->avisos->campana((int) $s->solicitante_id, 'warning', 'Tu petición de '.$c['nombre'].' del '.Fechas::corta($s->fecha).' ha sido '.($s->estado === 'aprobada' ? 'deshecha' : 'eliminada').'.', "/{$tipo}/{$id}", $tipo);
+        }
         foreach ($this->responsables($tipo)->reject(fn ($p) => (int) $p->id === (int) $u->id) as $r) {
-            $this->avisos->campana((int) $r->id, 'warning', "Nº {$u->etiqueta()} ha cancelado su petición de {$c['nombre']} del ".Fechas::corta($s->fecha).'.', "/{$tipo}/{$id}", $tipo);
+            $this->avisos->campana((int) $r->id, 'warning', 'Nº '.$u->etiqueta().' ha '.($s->estado === 'aprobada' ? 'deshecho' : 'eliminado')." la petición de {$c['nombre']} del ".Fechas::corta($s->fecha).'.', "/{$tipo}/{$id}", $tipo);
         }
     }
 }

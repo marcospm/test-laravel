@@ -20,6 +20,11 @@ class BajaService extends AusenciaService
 
     public const COLECCION = 'solicitudesBaja';
 
+    protected function exigeAprobacionAjena(): bool
+    {
+        return true;
+    }
+
     private function diasTrabajoEnRango(int $pid, string $ini, string $fin): int
     {
         return DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
@@ -57,18 +62,21 @@ class BajaService extends AusenciaService
         $this->ausencias->assertSinConflictos('baja', (int) $user->id, $ini, $fin);
 
         $id = $this->insertar($user, ['fecha_inicio' => $ini, 'fecha_fin' => $fin, 'motivo' => trim($motivo)]);
-        if ($aprobada = $this->autoaprobar($user, $id)) {
-            return $aprobada;
-        }
-
         $s = $this->find($id);
-        $this->avisos->telegramVarios($this->avisos->aprobadores((int) $user->id), implode("\n", array_filter([
-            '⏳ Nueva solicitud de baja pendiente',
-            'Agente: Nº '.($user->numero_interno ?: $user->username),
-            '📅 '.$this->rango($s),
-            $this->lineaMotivo($s),
-            '➡️ Cuadrante → Solicitudes / Bajas',
-        ])), 'bajas');
+        $num = $user->numero_interno ?: $user->username;
+        $this->avisarPendiente(
+            $user,
+            $id,
+            "Nueva solicitud de baja de Nº {$num}: ".$this->rango($s).'.',
+            implode("\n", array_filter([
+                '⏳ Nueva solicitud de baja pendiente',
+                'Agente: Nº '.$num,
+                '📅 '.$this->rango($s),
+                $this->lineaMotivo($s),
+                '➡️ Cuadrante → Solicitudes / Bajas',
+            ])),
+            'bajas',
+        );
 
         return $s;
     }

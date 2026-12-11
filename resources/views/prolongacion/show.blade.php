@@ -12,6 +12,9 @@
         <p><strong>Origen:</strong> {{ $s->origen === 'asignacion' ? 'Asignada por Nº '.($creador?->numero_interno ?: '—') : 'Comunicada por el agente' }}</p>
         <p><strong>Cuenta para horas extra:</strong> {{ $s->cuenta_para_prioridad ? 'Sí' : 'No' }}</p>
         <p><strong>Estado:</strong> @include('partials.estado', ['estado' => $s->estado])</p>
+        @if ($s->estado === 'pendiente_aprobacion' && ! $puedeAprobar)
+            <p class="text-muted">Pendiente de que la apruebe tu responsable. Tú no puedes aprobar la tuya.</p>
+        @endif
         @if ($s->motivo_rechazo)<p><strong>Motivo rechazo:</strong> {{ $s->motivo_rechazo }}</p>@endif
         @if ($s->motivo_cancelacion)<p><strong>Motivo cancelación:</strong> {{ $s->motivo_cancelacion }}</p>@endif
 
@@ -35,7 +38,7 @@
             @if ($puedeEditar)<a href="{{ route('prolongacion.edit', $s->id) }}" class="btn btn-secondary">Editar</a>@endif
             @if ($puedeCancelar)
                 <details class="accion-motivo">
-                    <summary class="btn btn-secondary">Cancelar</summary>
+                    <summary class="btn btn-secondary">{{ $s->estado === 'aprobada' ? 'Deshacer' : 'Eliminar solicitud' }}</summary>
                     <form method="POST" action="{{ route('prolongacion.cancelar', $s->id) }}" class="card" style="margin-top:0.5rem"><div class="card-body">
                         @csrf
                         <label class="form-label" for="m-canc">Motivo de la cancelación</label>

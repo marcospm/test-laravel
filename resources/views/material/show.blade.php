@@ -18,8 +18,11 @@
                     <form method="POST" action="{{ route('material.accion', [$tipo, $s->id, 'rechazar']) }}" class="card" style="margin-top:0.5rem"><div class="card-body">@csrf
                         <textarea class="form-control" name="motivo" rows="2" required placeholder="Motivo"></textarea><button class="btn btn-danger" type="submit" style="margin-top:0.5rem">Confirmar rechazo</button></div></form></details>
             @endif
-            @if ($s->estado === 'pendiente_aprobacion' && (int) $s->solicitante_id === (int) auth()->id())
-                <form method="POST" action="{{ route('material.accion', [$tipo, $s->id, 'cancelar']) }}">@csrf<button class="btn btn-secondary" type="submit" onclick="return confirm('¿Cancelar la petición?')">Cancelar petición</button></form>
+            @if ($s->estado === 'pendiente_aprobacion' && ((int) $s->solicitante_id === (int) auth()->id() || auth()->user()->isAdmin()))
+                <form method="POST" action="{{ route('material.accion', [$tipo, $s->id, 'cancelar']) }}">@csrf<button class="btn btn-secondary" type="submit" onclick="return confirm('¿Eliminar esta petición?')">Eliminar petición</button></form>
+            @endif
+            @if ($s->estado === 'aprobada' && auth()->user()->isAdmin())
+                <form method="POST" action="{{ route('material.accion', [$tipo, $s->id, 'cancelar']) }}">@csrf<button class="btn btn-secondary" type="submit" onclick="return confirm('¿Deshacer esta petición aprobada?')">Deshacer</button></form>
             @endif
             <a href="{{ route('material.index', $tipo) }}" class="btn btn-secondary">Volver</a>
         </div>

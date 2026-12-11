@@ -76,6 +76,45 @@ class CuadranteRepository
         return $vista;
     }
 
+    /**
+     * Plazas de turno extra abiertas (sin asignar y no cerradas a mano), por día.
+     * Día y noche van siempre. El extra por horas solo si ese mes hay alguno.
+     *
+     * @return list<array{turno:string,codigo:string,celdas:array<int,int>}>
+     */
+    public function filasVacantes(int $year, int $month): array
+    {
+        $nDays = (int) date('t', mktime(0, 0, 0, $month, 1, $year));
+        $ini = sprintf('%04d-%02d-01', $year, $month);
+        $fin = sprintf('%04d-%02d-%02d', $year, $month, $nDays);
+        $por = ['dia' => [], 'noche' => [], 'extra' => []];
+        $hayExtra = false;
+        foreach (DB::table('app_vacantes')->whereNull('policia_asignado_id')->whereBetween('fecha', [$ini, $fin])->get(['fecha', 'turno', 'cubierto_manual']) as $v) {
+            if (in_array($v->cubierto_manual, [true, 't', 1, '1'], true)) {
+                continue;
+            }
+            $turno = CuadranteMensual::normalizar($v->turno);
+            if (! isset($por[$turno])) {
+                continue;
+            }
+            $day = (int) substr((string) $v->fecha, 8, 2);
+            $por[$turno][$day] = ($por[$turno][$day] ?? 0) + 1;
+            if ($turno === 'extra') {
+                $hayExtra = true;
+            }
+        }
+        $out = [];
+        foreach ($hayExtra ? ['dia', 'noche', 'extra'] : ['dia', 'noche'] as $turno) {
+            $celdas = [];
+            for ($d = 1; $d <= $nDays; $d++) {
+                $celdas[$d] = $por[$turno][$d] ?? 0;
+            }
+            $out[] = ['turno' => $turno, 'codigo' => CuadranteMensual::codigo($turno), 'celdas' => $celdas];
+        }
+
+        return $out;
+    }
+
     /** Orden de los miembros dentro de cada grupo, guardado en cuadrante_app_state.payload.meta. */
     private function ordenMiembros(): array
     {

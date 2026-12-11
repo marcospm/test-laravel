@@ -60,7 +60,9 @@ class TurnoEspecificoService
 
     public function puedeAprobar(object $s, Policia $u): bool
     {
-        return $s->estado === 'pendiente_aprobacion' && $this->esResponsable($s, $u);
+        return $s->estado === 'pendiente_aprobacion'
+            && (int) $s->solicitante_id !== (int) $u->id
+            && $this->esResponsable($s, $u);
     }
 
     public function puedeCancelar(object $s, Policia $u): bool
@@ -68,11 +70,13 @@ class TurnoEspecificoService
         if (! in_array($s->estado, Ausencias::ACTIVOS, true)) {
             return false;
         }
-        if ((int) $s->solicitante_id === (int) $u->id) {
-            return $s->estado === 'pendiente_aprobacion';
+        if ($s->estado === 'aprobada') {
+            return $u->isAdmin();
         }
 
-        return (int) $s->creado_por_id === (int) $u->id || $this->esResponsable($s, $u);
+        return (int) $s->solicitante_id === (int) $u->id
+            || (int) $s->creado_por_id === (int) $u->id
+            || $this->esResponsable($s, $u);
     }
 
     public function puedeEditar(object $s, Policia $u): bool
@@ -138,7 +142,7 @@ class TurnoEspecificoService
         return $id;
     }
 
-    /** El agente reporta sus horas (queda pendiente; un mando se autoaprueba). */
+    /** El agente reporta sus horas. Queda pendiente: ni un administrador se la aprueba a sí mismo. */
     public function crear(Policia $u, string $f, int $espId, mixed $horas, mixed $min, ?string $motivo): object
     {
         $f = self::fecha($f);
@@ -147,17 +151,11 @@ class TurnoEspecificoService
         }
         $e = $this->assertEsp((int) $u->id, $espId, true);
         $minutos = ProlongacionService::minutos($horas, $min);
-        $mando = $u->isAdmin() || $u->isSupervisor();
-        if (! $mando) {
-            $this->assertPlazo((int) $u->id, $f, $minutos);
-        }
+        $this->assertPlazo((int) $u->id, $f, $minutos);
         $id = ComoUsuario::run($u, fn () => $this->insertar([
             'especialidad_id' => $espId, 'solicitante_id' => $u->id, 'creado_por_id' => $u->id, 'fecha' => $f, 'minutos' => $minutos,
             'motivo' => trim((string) $motivo), 'cuenta_para_prioridad' => true, 'origen' => 'solicitud', 'estado' => 'pendiente_aprobacion',
         ]));
-        if ($mando) {
-            return $this->aprobar($u, $id, true, null);
-        }
         $num = $u->numero_interno ?: $u->id;
         $txt = "⏳ Nuevo turno extra específico pendiente\nAgente: Nº {$num}\n🏷️ Especialidad: {$e->nombre}\n📅 ".Fechas::conDia($f)."\n⏱️ ".ProlongacionService::duracion($minutos)
             .(trim((string) $motivo) !== '' ? "\n📝 Motivo: ".trim($motivo) : '')."\nPulsa ✅ OK o ❌ Rechazar.\nSi apruebas sin que cuenten las horas, el bot te pedirá el motivo.";

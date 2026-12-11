@@ -11,6 +11,9 @@
 @section('content')
 <div class="container">
     <h1>{{ $titulo }}</h1>
+    @if ($modo === 'nueva')
+        <p class="text-muted">Se comunica cuando el turno ya se ha hecho, dentro de las {{ app(\App\Support\Reglas::class)->prolongacion()['maxHorasPlazoSolicitud'] }} horas siguientes a su fin (la cifra se cambia en Configuraciones). Queda pendiente hasta que la apruebe tu responsable. Tú no puedes aprobar la tuya.</p>
+    @endif
     <div class="card"><div class="card-body">
         <form method="POST" action="{{ $accion }}">
             @csrf
@@ -25,7 +28,7 @@
             @endif
             <div class="form-group">
                 <label class="form-label" for="p-fecha">Fecha del turno prolongado</label>
-                <input class="form-control" type="date" id="p-fecha" name="fecha" required value="{{ old('fecha', $s ? substr($s->fecha, 0, 10) : '') }}">
+                <input class="form-control" type="date" id="p-fecha" name="fecha" required @if ($modo === 'nueva') max="{{ $hoy }}" @endif value="{{ old('fecha', $s ? substr($s->fecha, 0, 10) : '') }}">
             </div>
             <div class="form-group">
                 <label class="form-label" for="p-turno">Turno</label>

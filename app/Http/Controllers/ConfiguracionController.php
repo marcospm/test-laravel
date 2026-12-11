@@ -79,6 +79,23 @@ class ConfiguracionController extends Controller
         ['value' => 'altre', 'label' => 'Altre uniformitat', 'requiereDetalle' => true],
     ];
 
+    /** Clave estable del artículo, sin iconv: en producción TRANSLIT no está disponible y rompía el guardado. */
+    private static function slugArticulo(string $label): string
+    {
+        $s = mb_strtolower($label);
+        $s = strtr($s, [
+            'á' => 'a', 'à' => 'a', 'ä' => 'a', 'â' => 'a', 'ã' => 'a',
+            'é' => 'e', 'è' => 'e', 'ë' => 'e', 'ê' => 'e',
+            'í' => 'i', 'ì' => 'i', 'ï' => 'i', 'î' => 'i',
+            'ó' => 'o', 'ò' => 'o', 'ö' => 'o', 'ô' => 'o', 'õ' => 'o',
+            'ú' => 'u', 'ù' => 'u', 'ü' => 'u', 'û' => 'u',
+            'ñ' => 'n', 'ç' => 'c', '·' => ' ',
+        ]);
+        $base = trim((string) preg_replace('/[^a-z0-9]+/', '_', $s), '_');
+
+        return substr($base !== '' ? $base : 'item', 0, 48);
+    }
+
     public static function articulos(array $r, string $tipo): array
     {
         $a = $r[$tipo]['articulos'] ?? null;
@@ -171,7 +188,7 @@ class ConfiguracionController extends Controller
                     throw new ErrorNegocio('Hay un artículo de '.$tipo.' sin nombre. Escribe el nombre o elimínalo.');
                 }
                 if ($value === '') {
-                    $base = trim(preg_replace('/[^a-z0-9]+/', '_', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $label) ?: $label)), '_') ?: 'art';
+                    $base = self::slugArticulo($label);
                     $value = $base;
                     for ($n = 2; in_array($value, $vistos, true); $n++) {
                         $value = "{$base}_{$n}";

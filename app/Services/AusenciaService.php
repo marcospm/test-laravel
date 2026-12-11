@@ -57,8 +57,8 @@ abstract class AusenciaService
     }
 
     /**
-     * Como en un cambio de turno: quien pide no se aprueba a sí mismo.
-     * Bajas siguen pudiendo autoaprobarse si las pide un admin o un supervisor.
+     * Quien pide no se aprueba a sí mismo, aunque sea administrador o supervisor.
+     * La solicitud la resuelve la persona de la que depende (o, si no hay, otro mando).
      */
     protected function exigeAprobacionAjena(): bool
     {
@@ -81,6 +81,9 @@ abstract class AusenciaService
     {
         if (! in_array($s->estado, Ausencias::ACTIVOS, true)) {
             return false;
+        }
+        if ($s->estado === 'aprobada') {
+            return $user->isAdmin();
         }
 
         return (int) $s->solicitante_id === (int) $user->id || $this->esResponsable($s, $user);
@@ -128,7 +131,7 @@ abstract class AusenciaService
         });
     }
 
-    /** Admin y supervisor: lo que piden queda aprobado al momento. */
+    /** Reservado. Las solicitudes propias no se autoaprueban: las resuelve quien depende de esa persona. */
     protected function autoaprobar(Policia $user, int $id): ?object
     {
         if (! $user->isAdmin() && ! $user->isSupervisor()) {

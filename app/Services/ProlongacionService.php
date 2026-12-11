@@ -15,8 +15,9 @@ use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Prolongación de jornada (prolongacionService.js). El agente la comunica (pendiente) o el mando /
- * responsable la asigna (aprobada). Cuenta para la prioridad de horas extra.
+ * Prolongación de jornada. Quien la comunica la deja pendiente (también un administrador);
+ * la aprueba la persona de la que depende. El mando o el responsable puede asignarla ya aprobada.
+ * Cuenta para la prioridad de horas extra.
  */
 class ProlongacionService
 {
@@ -169,7 +170,9 @@ class ProlongacionService
 
     public function puedeAprobar(object $s, Policia $u): bool
     {
-        return $s->estado === 'pendiente_aprobacion' && $this->esResponsable($s, $u);
+        return $s->estado === 'pendiente_aprobacion'
+            && (int) $s->solicitante_id !== (int) $u->id
+            && $this->esResponsable($s, $u);
     }
 
     public function puedeCancelar(object $s, Policia $u): bool
@@ -177,11 +180,13 @@ class ProlongacionService
         if (! in_array($s->estado, Ausencias::ACTIVOS, true)) {
             return false;
         }
-        if ((int) $s->solicitante_id === (int) $u->id) {
-            return $s->estado === 'pendiente_aprobacion';
+        if ($s->estado === 'aprobada') {
+            return $u->isAdmin();
         }
 
-        return (int) $s->creado_por_id === (int) $u->id || $this->esResponsable($s, $u);
+        return (int) $s->solicitante_id === (int) $u->id
+            || (int) $s->creado_por_id === (int) $u->id
+            || $this->esResponsable($s, $u);
     }
 
     public function puedeEditar(object $s, Policia $u): bool
@@ -198,19 +203,13 @@ class ProlongacionService
         $turno = self::turno($turno);
         $motivo = self::motivo($motivo);
         $this->assertMax16((int) $u->id, $f, $turno, $minutos);
-        $mando = $u->isAdmin() || $u->isSupervisor();
-        if (! $mando) {
-            $this->assertPlazo((int) $u->id, $f, $turno, $minutos);
-        }
+        $this->assertPlazo((int) $u->id, $f, $turno, $minutos);
         $this->assertSinDuplicado((int) $u->id, $f, $turno);
 
         $id = ComoUsuario::run($u, fn () => $this->insertar([
             'solicitante_id' => $u->id, 'creado_por_id' => $u->id, 'fecha' => $f, 'turno' => $turno, 'minutos' => $minutos,
             'motivo' => $motivo, 'cuenta_para_prioridad' => true, 'origen' => 'solicitud', 'estado' => 'pendiente_aprobacion',
         ]));
-        if ($mando) {
-            return $this->aprobar($u, $id, true);
-        }
 
         $s = $this->find($id);
         $num = $u->numero_interno ?: $u->id;

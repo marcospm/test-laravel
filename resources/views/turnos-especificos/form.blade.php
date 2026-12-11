@@ -12,6 +12,9 @@
 @section('content')
 <div class="container">
     <h1>{{ $titulo }}</h1>
+    @if ($modo === 'nuevo')
+        <p class="text-muted">Se reporta cuando el turno ya se ha hecho, dentro del plazo de Configuraciones. Queda pendiente hasta que la apruebe tu responsable. Tú no puedes aprobar la tuya.</p>
+    @endif
     <div class="card"><div class="card-body">
         <form method="POST" action="{{ $accion }}" id="ts-form">
             @csrf

@@ -40,6 +40,26 @@ class CuadranteController extends Controller
         ]);
     }
 
+    /** Consulta del plantel sin sesión, la misma que vista.html de la app anterior. */
+    public function vista(Request $request, CuadranteRepository $repo)
+    {
+        $hoy = now(config('cuadrante.timezone'))->toDateString();
+        [$year, $month] = array_map('intval', explode('-', substr($hoy, 0, 7)));
+        $mes = (string) $request->query('mes', '');
+        if (preg_match('/^(\d{4})-(\d{2})$/', $mes, $m) && (int) $m[2] >= 1 && (int) $m[2] <= 12) {
+            [$year, $month] = [(int) $m[1], (int) $m[2]];
+        }
+
+        return response()
+            ->view('vista', [
+                'vista' => $repo->vistaMensual($year, $month, $hoy),
+                'vacantes' => $repo->filasVacantes($year, $month),
+                'opcionesMes' => $this->opcionesMes($year),
+                'dia' => ctype_digit((string) $request->query('dia')) ? (int) $request->query('dia') : null,
+            ])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
+    }
+
     /** Desplegable de meses: del año anterior al siguiente al seleccionado. */
     private function opcionesMes(int $year): array
     {

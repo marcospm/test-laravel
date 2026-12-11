@@ -1,8 +1,6 @@
 <?php
 
-use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
-use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -60,19 +58,6 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return redirect()->route('login')->withErrors(['username' => 'La sesión ha caducado. Vuelve a iniciar sesión.']);
-        });
-
-        // Fallo de base de datos: mensaje comprensible y el detalle técnico solo en el log.
-        $exceptions->render(function (QueryException $e, Request $request) {
-            if (config('app.debug') || $request->expectsJson()) {
-                return null;
-            }
-            $msg = ComoUsuario::mensaje($e);
-            $tecnico = str_contains($msg, 'SQLSTATE') || str_contains($msg, 'connection') || str_contains($msg, 'could not');
-
-            return back()->withInput()->withErrors(['error' => $tecnico
-                ? 'No se ha podido completar la operación con la base de datos. Inténtalo de nuevo en unos segundos.'
-                : $msg]);
         });
 
         $exceptions->render(function (HttpException $e, Request $request) {

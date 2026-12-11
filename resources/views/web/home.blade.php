@@ -13,7 +13,10 @@
 <div class="pl-home">
     <header class="pl-home-top">
         <a class="pl-home-top-brand" href="{{ url('/') }}"><img src="{{ $logo }}" alt="" width="40" height="40"><span>{{ $w['brandShort'] }}</span></a>
-        <a class="pl-home-intranet" href="{{ route('login') }}">{{ $w['intranetLabel'] }}</a>
+        <div class="pl-home-top-actions">
+            <a class="pl-home-intranet" href="{{ route('vista') }}">Quadrant</a>
+            <a class="pl-home-intranet" href="{{ route('login') }}">{{ $w['intranetLabel'] }}</a>
+        </div>
     </header>
     <section class="pl-home-hero" aria-label="{{ $w['hero']['title'] }}">
         <div class="pl-home-hero-bg" aria-hidden="true"></div>
