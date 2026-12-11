@@ -1,15 +1,18 @@
+{{-- Igual que renderPager del original: «1–10 de 34 · pág. 1/4», o «N resultado(s)» si cabe en una página. --}}
 @if ($p->lastPage() > 1)
-    <nav class="d-flex gap-2" style="justify-content:center;align-items:center;margin-top:1rem" aria-label="Páginas">
+    <div class="pager">
         @if ($p->onFirstPage())
-            <span class="btn btn-sm btn-secondary" style="opacity:.5">← Anterior</span>
+            <button type="button" class="btn btn-sm btn-secondary" disabled>Anterior</button>
         @else
-            <a class="btn btn-sm btn-secondary" href="{{ $p->previousPageUrl() }}">← Anterior</a>
+            <a class="btn btn-sm btn-secondary" href="{{ $p->previousPageUrl() }}">Anterior</a>
         @endif
-        <span class="text-muted">Página {{ $p->currentPage() }} de {{ $p->lastPage() }} · {{ $p->total() }} en total</span>
+        <span class="pager-meta">{{ $p->firstItem() }}–{{ $p->lastItem() }} de {{ $p->total() }} · pág. {{ $p->currentPage() }}/{{ $p->lastPage() }}</span>
         @if ($p->hasMorePages())
-            <a class="btn btn-sm btn-secondary" href="{{ $p->nextPageUrl() }}">Siguiente →</a>
+            <a class="btn btn-sm btn-secondary" href="{{ $p->nextPageUrl() }}">Siguiente</a>
         @else
-            <span class="btn btn-sm btn-secondary" style="opacity:.5">Siguiente →</span>
+            <button type="button" class="btn btn-sm btn-secondary" disabled>Siguiente</button>
         @endif
-    </nav>
+    </div>
+@elseif ($p->total())
+    <p class="pager-meta text-muted">{{ $p->total() }} resultado(s)</p>
 @endif

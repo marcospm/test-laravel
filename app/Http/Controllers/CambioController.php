@@ -61,7 +61,7 @@ class CambioController extends Controller
             ->where(fn ($w) => $w->whereNull('activo')->orWhere('activo', true))->get()
             ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
 
-        return view('cambios.index', ['lista' => $query->orderByDesc('s.id')->paginate(20)->withQueryString(),
+        return view('cambios.index', ['lista' => $query->orderByDesc('s.id')->paginate(10)->withQueryString(),
             'pendientes' => collect(), 'q' => $q, 'historial' => true, 'agentes' => $agentes, 'total' => DB::table(CambioTurnoService::TABLA)->count()]);
     }
 

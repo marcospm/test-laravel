@@ -41,7 +41,7 @@ class TurnoExtraController extends Controller
         $insc = $this->local->inscritos($g);
 
         return [
-            'ref' => "local-{$g['rep']}", 'municipio' => 'Sa Pobla', 'fecha' => $g['fecha'], 'fechaFin' => $g['fecha'],
+            'ref' => "local-{$g['rep']}", 'origen' => 'local', 'turno' => $g['turno'], 'municipio' => 'Sa Pobla', 'fecha' => $g['fecha'], 'fechaFin' => $g['fecha'],
             'horario' => CuadranteMensual::labelTurno($g['turno']), 'motivo' => $g['motivo'], 'urgente' => $g['urgente'],
             'plazas' => $g['plazasTotales'], 'asignados' => $g['asignadas']->pluck('policia_asignado_id')->map(fn ($i) => (int) $i)->all(),
             'inscritos' => $insc->map(fn ($i) => (int) $i->policia->id)->all(), 'estado' => $g['estado'], 'limite' => $g['limite'],
@@ -53,7 +53,7 @@ class TurnoExtraController extends Controller
     private function itemMun(object $t, Collection $insc, int $yo): array
     {
         return [
-            'ref' => "mun-{$t->id}", 'municipio' => $t->municipio, 'fecha' => substr($t->fecha_inicio, 0, 10), 'fechaFin' => substr($t->fecha_fin, 0, 10),
+            'ref' => "mun-{$t->id}", 'origen' => 'municipal', 'turno' => null, 'municipio' => $t->municipio, 'fecha' => substr($t->fecha_inicio, 0, 10), 'fechaFin' => substr($t->fecha_fin, 0, 10),
             'horario' => "{$t->hora_inicio}–{$t->hora_fin}", 'motivo' => $t->detalle, 'urgente' => (bool) $t->urgente,
             'plazas' => $t->plazas === null ? null : (int) $t->plazas,
             'asignados' => $insc->where('estado', 'asignado')->pluck('policia_id')->map(fn ($i) => (int) $i)->all(),
@@ -64,53 +64,61 @@ class TurnoExtraController extends Controller
         ];
     }
 
+    /** Lista única como turnosExtra.js: todos los turnos, del más reciente al más antiguo, con filtros. */
     public function index(Request $request)
     {
         $u = $request->user();
         $yo = (int) $u->id;
-        $vista = in_array($request->query('vista'), ['abiertos', 'historial', 'mios'], true) ? $request->query('vista') : 'abiertos';
-        $q = trim((string) $request->query('q', ''));
-        $hoy = Fechas::hoy();
-        $desde = $vista === 'abiertos' ? date('Y-m-d', strtotime("{$hoy} -1 day")) : date('Y-m-d', strtotime("{$hoy} -6 months"));
+        $fecha = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $v) ? (string) $v : '';
+        $q = ['estado' => in_array($request->query('estado'), ['abierto', 'cubierto', 'cerrado'], true) ? $request->query('estado') : 'all',
+            'desde' => $fecha($request->query('desde')), 'hasta' => $fecha($request->query('hasta')),
+            'agente' => (string) $request->query('agente', 'all'), 'texto' => trim((string) $request->query('texto', ''))];
 
         $items = [];
-        $vac = DB::table(TurnoExtraService::TABLA)->where('fecha', '>=', $desde)->orderBy('fecha')->orderBy('id')->get();
+        $vac = DB::table(TurnoExtraService::TABLA)->when($q['desde'], fn ($w) => $w->where('fecha', '>=', $q['desde']))->when($q['hasta'], fn ($w) => $w->where('fecha', '<=', $q['hasta']))
+            ->orderBy('fecha')->orderBy('id')->get();
         foreach ($vac->groupBy(fn ($v) => substr($v->fecha, 0, 10).'|'.$v->turno) as $filas) {
             $g = $this->local->grupoDe(substr($filas->first()->fecha, 0, 10), (string) $filas->first()->turno);
             $items[] = $this->itemLocal($g, $yo);
         }
-        $turnos = DB::table(TurnoMunicipalService::T)->where('fecha_fin', '>=', $desde)->orderBy('fecha_inicio')->get();
+        $turnos = DB::table(TurnoMunicipalService::T)->when($q['desde'], fn ($w) => $w->where('fecha_fin', '>=', $q['desde']))->when($q['hasta'], fn ($w) => $w->where('fecha_inicio', '<=', $q['hasta']))->get();
         $insc = $turnos->isEmpty() ? collect() : DB::table(TurnoMunicipalService::I)->whereIn('turno_municipal_id', $turnos->pluck('id'))->get()->groupBy('turno_municipal_id');
         foreach ($turnos as $t) {
             $items[] = $this->itemMun($t, $insc[$t->id] ?? collect(), $yo);
         }
+        $todos = count($items);
+        $nums = self::nums(collect($items)->flatMap(fn ($it) => array_merge($it['asignados'], $it['inscritos'])));
+        $items = collect($items)->filter(function ($it) use ($q, $nums) {
+            if ($q['estado'] !== 'all' && $it['estado'] !== $q['estado']) {
+                return false;
+            }
+            if (is_numeric($q['agente']) && ! in_array((int) $q['agente'], array_merge($it['asignados'], $it['inscritos']), true)) {
+                return false;
+            }
+            if ($q['texto'] !== '') {
+                $hay = mb_strtolower(implode(' ', [$it['municipio'], $it['motivo'], $it['estado'], $it['horario'], ...array_map(fn ($i) => $nums[$i] ?? '', array_merge($it['asignados'], $it['inscritos']))]));
 
-        $items = collect($items)->filter(fn ($it) => match ($vista) {
-            'abiertos' => $it['estado'] === 'abierto' && $it['fechaFin'] >= $hoy,
-            'historial' => $it['estado'] !== 'abierto' || $it['asignados'],
-            'mios' => $it['yoInscrito'] || $it['yoAsignado'],
-        });
-        if ($q !== '') {
-            $nq = mb_strtolower($q);
-            $items = $items->filter(fn ($it) => str_contains(mb_strtolower($it['municipio'].' '.$it['motivo'].' '.$it['horario'].' '.Fechas::corta($it['fecha'])), $nq));
-        }
-        $items = $vista === 'abiertos' ? $items->sortBy(fn ($it) => $it['fecha'].$it['horario'])->values() : $items->sortByDesc(fn ($it) => $it['fecha'].$it['horario'])->values();
+                return str_contains($hay, mb_strtolower($q['texto']));
+            }
+
+            return true;
+        })->sortByDesc(fn ($it) => $it['fecha'].' '.$it['horario'])->values();
+        $pagina = max(1, (int) $request->query('page', 1));
+        $paginas = max(1, (int) ceil($items->count() / 10));
+        $pagina = min($pagina, $paginas);
 
         return view('turnos-extra.index', [
-            'items' => $items, 'vista' => $vista, 'q' => $q,
-            'nums' => self::nums($items->flatMap(fn ($it) => $it['asignados'])),
-            'puedeCrear' => $this->local->puedeGestionar($u), 'yo' => $yo,
+            'items' => $items->slice(($pagina - 1) * 10, 10)->values(), 'total' => $items->count(), 'todos' => $todos, 'pagina' => $pagina, 'paginas' => $paginas,
+            'q' => $q, 'nums' => $nums, 'yo' => $yo, 'agentes' => ProlongacionController::agentesFiltro(),
+            'puedeCrear' => $this->local->puedeGestionar($u), 'puedeMunicipal' => $this->mun->puedeCrear($u),
+            'hojasPendientes' => $this->local->puedeGestionar($u) ? DB::table('app_hojas_horas_extra')->where('estado', 'enviada')->count() : 0,
+            'crearFecha' => $fecha($request->query('crearFecha')),
         ]);
     }
 
     public function create(Request $request)
     {
-        $u = $request->user();
-        if (! $this->local->puedeGestionar($u)) {
-            return redirect()->route('turnos-extra.index')->withErrors(['permiso' => 'No tienes permiso para crear turnos extra.']);
-        }
-
-        return view('turnos-extra.form', ['modo' => 'nuevo', 'd' => [], 'puedeMunicipal' => $this->mun->puedeCrear($u), 'origen' => 'local', 'ref' => null]);
+        return redirect()->route('turnos-extra.index', array_filter(['crearFecha' => $request->query('fecha')]))->withFragment('card-publicar-extra');
     }
 
     private function datos(Request $request): array
