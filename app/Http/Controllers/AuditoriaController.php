@@ -8,6 +8,23 @@ use Illuminate\Support\Facades\DB;
 /** Auditoría (solo lectura, admin). */
 class AuditoriaController extends Controller
 {
+    /** Etiquetas como labelAuditAction del original (+ las acciones nuevas). */
+    public const ACCIONES = [
+        'create' => 'Crear', 'approve' => 'Aprobar', 'reject' => 'Rechazar', 'cancel' => 'Cancelar', 'accept' => 'Aceptar', 'assign' => 'Asignar',
+        'edit' => 'Editar', 'update' => 'Actualizar', 'enroll' => 'Apuntarse', 'decline' => 'No apuntarse', 'apply' => 'Aplicar',
+        'ajuste_manual' => 'Ajuste manual', 'ajuste_dia' => 'Ajuste manual · Día', 'ajuste_noche' => 'Ajuste manual · Noche', 'ajuste_doble' => 'Ajuste manual · Día y noche',
+        'ajuste_libre' => 'Ajuste manual · Libre', 'ajuste_vacaciones' => 'Ajuste manual · Vacaciones', 'ajuste_ap' => 'Ajuste manual · AP', 'ajuste_baja' => 'Ajuste manual · Baja',
+        'ajuste_restaurar' => 'Ajuste manual · Restaurar ciclo', 'eliminar_cuadrante_todo' => 'Eliminar cuadrante · Todo el plantel', 'eliminar_cuadrante_grupo' => 'Eliminar cuadrante · Grupo',
+        'eliminar_cuadrante_agente' => 'Eliminar cuadrante · Agente', 'eliminar_cuadrante' => 'Eliminar cuadrante', 'impersonar' => 'Impersonar', 'dejar_impersonar' => 'Dejar de impersonar',
+        'accion' => 'Acción', 'configuraciones' => 'Configuraciones', 'eliminar_hoja_servicio' => 'Eliminar hoja de servicio', 'eliminar_punto_mapa' => 'Eliminar apunte del mapa',
+        'error_app' => 'Error de la aplicación', 'generar_cuadrante' => 'Generar cuadrante',
+    ];
+
+    public static function etiqueta(?string $a): string
+    {
+        return self::ACCIONES[strtolower((string) $a)] ?? ($a ?: 'Evento');
+    }
+
     public function index(Request $request)
     {
         $q = ['texto' => trim((string) $request->query('texto', '')), 'accion' => (string) $request->query('accion', ''), 'desde' => (string) $request->query('desde', ''), 'hasta' => (string) $request->query('hasta', '')];

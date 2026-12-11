@@ -57,6 +57,7 @@ Route::middleware('auth')->group(function () {
     // Órdenes de servicio
     Route::get('/ordenes-servicio', [OrdenServicioController::class, 'index'])->name('ordenes.index');
     Route::post('/ordenes-servicio', [OrdenServicioController::class, 'store'])->middleware('throttle:10,1')->name('ordenes.store');
+    Route::post('/ordenes-servicio/{id}/telegram', [OrdenServicioController::class, 'telegram'])->whereNumber('id')->middleware('throttle:10,1')->name('ordenes.telegram');
     Route::post('/ordenes-servicio/{id}/eliminar', [OrdenServicioController::class, 'destroy'])->whereNumber('id')->name('ordenes.destroy');
 
     // Buzón de sugerencias

@@ -17,8 +17,15 @@ class SugerenciaController extends Controller
         $recibidas = $buzon ? DB::table(SugerenciaService::TABLA)->when(! $u->isAdmin(), fn ($q) => $q->whereRaw('destinatario_ids @> ?::jsonb', [json_encode([(int) $u->id])]))
             ->orderByDesc('id')->limit(200)->get() : collect();
 
-        return view('sugerencias.index', ['buzon' => $buzon, 'recibidas' => $recibidas, 'enviadas' => DB::table(SugerenciaService::TABLA)->where('autor_id', $u->id)->orderByDesc('id')->get(),
-            'nums' => \App\Models\Policia::pluck('numero_interno', 'id'), 'svc' => $this->svc, 'hayDestinatarios' => $this->svc->destinatarios()->reject(fn ($p) => $p->id === $u->id)->isNotEmpty()]);
+        $vista = in_array($request->query('vista'), ['recibidas', 'enviadas', 'nueva'], true) ? $request->query('vista') : ($buzon ? 'recibidas' : 'enviadas');
+        if ($vista === 'recibidas' && ! $buzon) {
+            $vista = 'enviadas';
+        }
+
+        return view('sugerencias.index', ['vista' => $vista, 'buzon' => $buzon, 'recibidas' => $recibidas,
+            'sinLeer' => $recibidas->filter(fn ($s) => $this->svc->esDestinatario($s, $u) && ! SugerenciaService::leidaPor($s, (int) $u->id))->count(),
+            'destinatarios' => $this->svc->destinatarios()->reject(fn ($p) => $p->id === $u->id), 'enviadas' => DB::table(SugerenciaService::TABLA)->where('autor_id', $u->id)->orderByDesc('id')->get(),
+            'policias' => \App\Models\Policia::all()->keyBy('id'), 'svc' => $this->svc, 'hayDestinatarios' => $this->svc->destinatarios()->reject(fn ($p) => $p->id === $u->id)->isNotEmpty()]);
     }
 
     public function store(Request $request)

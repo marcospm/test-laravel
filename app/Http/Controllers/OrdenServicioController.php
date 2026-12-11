@@ -29,14 +29,19 @@ class OrdenServicioController extends Controller
 
     public function index(Request $request, AppState $state)
     {
+        $fecha = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $v) ? (string) $v : '';
+        $q = ['desde' => $fecha($request->query('desde')), 'hasta' => $fecha($request->query('hasta')), 'texto' => trim((string) $request->query('texto', ''))];
         try {
-            $lista = DB::table('ordenes_servicio')->orderByDesc('fecha')->orderByDesc('id')->paginate(20);
+            $lista = DB::table('ordenes_servicio as o')->leftJoin('policias as p', 'p.id', '=', 'o.subido_por_id')->select('o.*', 'p.numero_interno as subido_num', 'p.username as subido_user')
+                ->when($q['desde'], fn ($w) => $w->where('o.fecha', '>=', $q['desde']))->when($q['hasta'], fn ($w) => $w->where('o.fecha', '<=', $q['hasta']))
+                ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('o.titulo', 'ilike', '%'.$q['texto'].'%')->orWhere('o.descripcion', 'ilike', '%'.$q['texto'].'%')->orWhere('o.archivo_nombre', 'ilike', '%'.$q['texto'].'%')))
+                ->orderByDesc('o.fecha')->orderByDesc('o.id')->paginate(10)->withQueryString();
         } catch (Throwable $e) {
             report($e);
             $lista = null;
         }
 
-        return view('ordenes.index', ['lista' => $lista, 'gestiona' => self::puedeGestionar($request->user(), $state), 'storage' => (bool) (config('services.supabase.url') && config('services.supabase.key'))]);
+        return view('ordenes.index', ['lista' => $lista, 'q' => $q, 'gestiona' => self::puedeGestionar($request->user(), $state), 'storage' => (bool) (config('services.supabase.url') && config('services.supabase.key'))]);
     }
 
     public function store(Request $request, AppState $state, Avisos $avisos)
@@ -71,6 +76,31 @@ class OrdenServicioController extends Controller
         $avisos->campanaPlantel('info', 'Nueva orden de servicio: '.trim($d['titulo']).'.', '/ordenes-servicio', 'ordenes-servicio', (int) $u->id);
 
         return redirect()->route('ordenes.index')->with('status', 'Orden de servicio publicada.');
+    }
+
+    /** Aviso al grupo de Telegram con el botón para abrir el PDF (notifyOrdenServicio). */
+    public function telegram(Request $request, AppState $state, Avisos $avisos, int $id)
+    {
+        if (! self::puedeGestionar($request->user(), $state)) {
+            throw new ErrorNegocio('No tienes permiso para avisar de órdenes.');
+        }
+        $o = DB::table('ordenes_servicio')->where('id', $id)->first() ?? abort(404);
+        $chat = \App\Support\Reglas::chatId(config('services.telegram.chat_id'));
+        if (! app(\App\Support\Reglas::class)->telegram()['enabled'] || ! $chat) {
+            throw new ErrorNegocio('Telegram está desactivado o falta el chat del grupo: no se ha enviado nada.');
+        }
+        $url = self::urlPublica($o->storage_path);
+        $lineas = ['📋 Nueva orden de servicio', '📅 '.\App\Support\Fechas::conDia($o->fecha), '📌 '.(trim((string) $o->titulo) ?: 'Sin título')];
+        if (trim((string) $o->descripcion) !== '') {
+            $lineas[] = '📝 '.trim($o->descripcion);
+        }
+        $lineas[] = $url ? 'Pulsa el botón para abrir el PDF.' : '➡️ Entra en Cuadrante → Órdenes de servicio para ver el PDF.';
+        $ok = $avisos->enviar($chat, implode("\n", $lineas), $url ? ['inline_keyboard' => [[['text' => '📄 Abrir orden de servicio', 'url' => $url]]]] : null);
+        if (! $ok) {
+            throw new ErrorNegocio('Telegram no aceptó el mensaje. Revisa el token y el chat del grupo.');
+        }
+
+        return back()->with('status', 'Aviso enviado a Telegram.');
     }
 
     public function destroy(Request $request, AppState $state, int $id)
