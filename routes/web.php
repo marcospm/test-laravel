@@ -12,6 +12,7 @@ use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\NotificacionController;
+use App\Http\Controllers\OrdenServicioController;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\PoliciaAdminController;
 use App\Http\Controllers\EspecialidadController;
@@ -52,6 +53,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
         Route::post('/{id}/{accion}', 'accion')->whereNumber('id')->where('accion', 'aprobar|rechazar|cancelar')->name('accion');
     });
+
+    // Órdenes de servicio
+    Route::get('/ordenes-servicio', [OrdenServicioController::class, 'index'])->name('ordenes.index');
+    Route::post('/ordenes-servicio', [OrdenServicioController::class, 'store'])->middleware('throttle:10,1')->name('ordenes.store');
+    Route::post('/ordenes-servicio/{id}/eliminar', [OrdenServicioController::class, 'destroy'])->whereNumber('id')->name('ordenes.destroy');
 
     // Buzón de sugerencias
     Route::prefix('sugerencias')->name('sugerencias.')->controller(SugerenciaController::class)->group(function () {
