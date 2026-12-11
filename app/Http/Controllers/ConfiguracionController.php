@@ -189,7 +189,7 @@ class ConfiguracionController extends Controller
                 $debe = in_array((int) $p->id, $ids, true);
                 if ($tiene !== $debe) {
                     $roles = $debe ? [...$p->roles(), $rol] : array_values(array_diff($p->roles(), [$rol]));
-                    DB::table('policias')->where('id', $p->id)->update(['roles' => json_encode($roles), 'actualizado_en' => now()]);
+                    DB::table('policias')->where('id', $p->id)->update(['roles' => \App\Models\Policia::rolesParaBd($roles), 'actualizado_en' => now()]);
                 }
             }
         });

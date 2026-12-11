@@ -130,7 +130,7 @@ class PoliciaAdminService
         $fila = [
             'username' => $username, 'nombre' => trim((string) ($d['nombre'] ?? '')) ?: null, 'numero_interno' => $numero,
             'numero_autonomica' => trim((string) ($d['numero_autonomica'] ?? '')) ?: null, 'categoria' => $categoria,
-            'roles' => json_encode($roles), 'depende_de_id' => $depende,
+            'roles' => \App\Models\Policia::rolesParaBd($roles), 'depende_de_id' => $depende,
             'grupo' => $categoria === 'Subinspector' ? null : self::entero($d['grupo'] ?? '', 1, 99, 'Grupo'),
             'fecha_antiguedad' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($d['fecha_antiguedad'] ?? '')) ? $d['fecha_antiguedad'] : null,
             'en_practicas' => (bool) ($d['en_practicas'] ?? false), 'dias_compensacion' => self::entero($d['dias_compensacion'] ?? '', 0, 366, 'Días de compensación') ?? 0,

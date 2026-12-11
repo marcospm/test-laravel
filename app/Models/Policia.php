@@ -34,7 +34,10 @@ class Policia extends Authenticatable
     public function roles(): array
     {
         $raw = $this->getAttributes()['roles'] ?? null;
-        if (is_string($raw)) {
+        if (is_string($raw) && preg_match('/^\s*\{(.*)\}\s*$/s', $raw, $m)) {
+            // Columna text[] de Postgres: llega como literal «{ROLE_POLICIA,ROLE_ADMIN}» (con comillas si hace falta).
+            $list = $m[1] === '' ? [] : array_map(fn ($x) => stripcslashes(trim($x, " \t\"")), str_getcsv($m[1], ',', '"', '\\'));
+        } elseif (is_string($raw)) {
             $decoded = json_decode($raw, true);
             $list = is_array($decoded) ? $decoded : (str_contains($raw, ',') ? explode(',', $raw) : [$raw]);
         } else {
@@ -68,6 +71,23 @@ class Policia extends Authenticatable
         }
 
         return array_keys($out);
+    }
+
+    /**
+     * Valor para guardar en policias.roles respetando el tipo real de la columna
+     * (text[] en Supabase; jsonb en otras instalaciones).
+     */
+    public static function rolesParaBd(array $roles): string
+    {
+        static $tipo = null;
+        $tipo ??= (string) (\Illuminate\Support\Facades\DB::table('information_schema.columns')
+            ->where('table_schema', 'public')->where('table_name', 'policias')->where('column_name', 'roles')->value('data_type') ?? 'jsonb');
+        $roles = array_values(array_unique(array_map('strval', $roles)));
+        if (strtoupper($tipo) === 'ARRAY') {
+            return '{'.implode(',', array_map(fn ($r) => '"'.addcslashes($r, '"\\').'"', $roles)).'}';
+        }
+
+        return json_encode($roles);
     }
 
     public function isAdmin(): bool

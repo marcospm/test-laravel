@@ -67,7 +67,7 @@ class PoliciaTutorService
                 throw new ErrorNegocio('Ya hay un periodo de policía tutor del '.\App\Support\Fechas::corta($choca->fecha_inicio).' al '.\App\Support\Fechas::corta($choca->fecha_fin).'.');
             }
             if (! in_array('ROLE_POLICIA_TUTOR', $p->roles(), true)) {
-                DB::table('policias')->where('id', $p->id)->update(['roles' => json_encode([...$p->roles(), 'ROLE_POLICIA_TUTOR']), 'actualizado_en' => now()]);
+                DB::table('policias')->where('id', $p->id)->update(['roles' => \App\Models\Policia::rolesParaBd([...$p->roles(), 'ROLE_POLICIA_TUTOR']), 'actualizado_en' => now()]);
             }
             DB::table('app_policia_tutor')->insert(['id' => $this->ausencias->siguienteId('app_policia_tutor', 'policiaTutor'), 'policia_id' => $p->id,
                 'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'hora_inicio' => $hIni, 'hora_fin' => $hFin, 'creado_en' => now(), 'actualizado_en' => now()]);
