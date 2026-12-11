@@ -10,6 +10,7 @@ use App\Http\Controllers\ConfiguracionController;
 use App\Http\Controllers\CuadranteAdminController;
 use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\PoliciaAdminController;
 use App\Http\Controllers\EspecialidadController;
@@ -40,6 +41,13 @@ Route::middleware('auth')->group(function () {
     Route::post('/perfil/telegram/probar', [PerfilController::class, 'probarTelegram'])->name('perfil.telegram.probar')->middleware('throttle:5,1');
     Route::post('/perfil/antiguedad', [PerfilController::class, 'antiguedad'])->name('perfil.antiguedad');
     Route::post('/perfil/password', [PerfilController::class, 'password'])->name('perfil.password')->middleware('throttle:5,1');
+
+    // Notificaciones
+    Route::get('/notificaciones', [NotificacionController::class, 'index'])->name('notificaciones');
+    Route::get('/notificaciones/{id}/abrir', [NotificacionController::class, 'abrir'])->name('notificaciones.abrir');
+    Route::post('/notificaciones/leer-todas', [NotificacionController::class, 'leerTodas'])->name('notificaciones.leerTodas');
+    Route::post('/notificaciones/borrar-leidas', [NotificacionController::class, 'borrarLeidas'])->name('notificaciones.borrarLeidas');
+    Route::post('/notificaciones/preferencias', [NotificacionController::class, 'preferencias'])->name('notificaciones.preferencias');
 
     // Ausencias: AP, compensación y bajas (mismas pantallas y acciones).
     $ausencias = [

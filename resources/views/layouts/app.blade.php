@@ -38,6 +38,8 @@
                 </div>
             </div>
             <div class="navbar-nav navbar-nav-minimal">
+                @php $sinLeer = \App\Http\Controllers\NotificacionController::sinLeer((int) auth()->id()); @endphp
+                <a href="{{ route('notificaciones') }}" class="nav-link nav-link-main" style="position:relative" title="Notificaciones" aria-label="Notificaciones{{ $sinLeer ? ' ('.$sinLeer.' sin leer)' : '' }}">🔔@if ($sinLeer)<span class="nav-notif-badge">{{ $sinLeer > 99 ? '99+' : $sinLeer }}</span>@endif</a>
                 <a href="{{ route('dashboard') }}" class="nav-link nav-link-main">Inicio</a>
                 <a href="{{ route('perfil') }}" class="nav-link nav-link-main" title="Mi perfil">Perfil</a>
                 <form method="POST" action="{{ route('logout') }}" style="display:inline">

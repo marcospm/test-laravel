@@ -26,6 +26,7 @@ class DashboardController extends Controller
         'cuadrantes' => ['cuadrantes.admin', []],
         'configuraciones' => ['configuraciones', []],
         'auditoria' => ['auditoria', []],
+        'notificaciones' => ['notificaciones', []],
         'configuracionWeb' => ['web.edit', []],
         'prioridadExtra' => ['prioridad.index', []],
         'historialCambios' => ['cambios.historial', []],
