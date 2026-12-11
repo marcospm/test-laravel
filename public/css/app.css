@@ -2112,7 +2112,60 @@ a.notif-row:hover {
 
 /* Turnos extra / vacantes */
 .turnos-extra-page {
-    max-width: 960px;
+    max-width: 1100px;
+}
+
+.te-plegable > summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 1rem;
+    font-weight: 600;
+}
+
+.te-plegable > summary::-webkit-details-marker {
+    display: none;
+}
+
+.te-plegable > summary::after {
+    content: '';
+    flex: 0 0 auto;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    margin-top: -0.2rem;
+}
+
+.te-plegable[open] > summary::after {
+    transform: rotate(-135deg);
+    margin-top: 0.2rem;
+}
+
+.te-plegable-meta {
+    font-weight: 400;
+    font-size: 0.9rem;
+    margin-left: auto;
+}
+
+.te-plegable-body {
+    padding: 0 1rem 1rem;
+}
+
+.te-mes {
+    margin-top: 0.75rem;
+    border-top: 1px solid var(--color-border, #e5e7eb);
+    padding-top: 0.65rem;
+}
+
+.te-mes > summary {
+    cursor: pointer;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
 }
 
 .turnos-extra-h2 {

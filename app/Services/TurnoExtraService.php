@@ -956,11 +956,92 @@ class TurnoExtraService
 
     private static function esCoberturaVacaciones(object $v): bool
     {
+        return self::esCoberturaDe($v, 'vacaciones');
+    }
+
+    /** Plaza publicada para cubrir una ausencia concreta (no un turno extra genérico ni uno cerrado a mano). */
+    private static function esCoberturaDe(object $v, string $tipo): bool
+    {
         if (self::bool($v->cubierto_manual) && $v->policia_asignado_id === null) {
             return false;
         }
+        $motivo = (string) $v->motivo;
 
-        return $v->solicitud_vacaciones_id !== null || str_starts_with((string) $v->motivo, 'Cobertura por vacaciones');
+        return match ($tipo) {
+            'vacaciones' => $v->solicitud_vacaciones_id !== null || str_starts_with($motivo, 'Cobertura por vacaciones'),
+            'ap' => $v->solicitud_ap_id !== null || str_starts_with($motivo, 'Cobertura por AP'),
+            'compensacion' => str_starts_with($motivo, 'Cobertura por compensación') || str_starts_with($motivo, 'Cobertura por compensacion'),
+            default => false,
+        };
+    }
+
+    /**
+     * Vacaciones, AP y compensación ya aplicadas en el cuadrante, de hoy en adelante.
+     * Cubierto: ya hay un turno extra publicado para ese agente, día y turno.
+     *
+     * @return list<array{tipo:string,etiqueta:string,fecha:string,turno:string,agente:object,cubierto:bool,pasado:bool}>
+     */
+    public function ausenciasPorCubrir(): array
+    {
+        $hoy = Fechas::hoy();
+        $ahora = new DateTimeImmutable('now', Fechas::tz());
+        $tipos = ['vacaciones' => 'Vacaciones', 'ap' => 'AP', 'compensacion' => 'Compensación'];
+        $dias = DB::table('app_cuadrante_dias as d')
+            ->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
+            ->join('policias as p', 'p.id', '=', 'c.policia_id')
+            ->whereIn('d.tipo', array_keys($tipos))
+            ->where('d.fecha', '>=', $hoy)
+            ->whereIn('d.turno', ['dia', 'noche'])
+            ->where(fn ($q) => $q->whereNull('p.eliminado')->orWhere('p.eliminado', false))
+            ->get(['d.fecha', 'd.turno', 'd.tipo', 'p.id', 'p.numero_interno', 'p.nombre']);
+        $vac = DB::table(self::TABLA)->where('fecha', '>=', $hoy)->get()
+            ->groupBy(fn ($v) => substr($v->fecha, 0, 10).'|'.CuadranteMensual::normalizar($v->turno));
+        $out = [];
+        $vistos = [];
+        foreach ($dias as $d) {
+            $fecha = substr($d->fecha, 0, 10);
+            $turno = (string) CuadranteMensual::normalizar($d->turno);
+            $tipo = (string) $d->tipo;
+            if (! isset($tipos[$tipo]) || ! in_array($turno, ['dia', 'noche'], true)) {
+                continue;
+            }
+            $clave = "{$tipo}|{$fecha}|{$turno}|{$d->id}";
+            if (isset($vistos[$clave])) {
+                continue;
+            }
+            $vistos[$clave] = true;
+            $agente = (object) [
+                'id' => (int) $d->id,
+                'numero' => (string) ($d->numero_interno ?: $d->id),
+                'nombre' => (string) ($d->nombre ?? ''),
+            ];
+            $cubierto = collect($vac[$fecha.'|'.$turno] ?? [])->contains(
+                fn ($v) => self::esCoberturaDe($v, $tipo) && self::cubreA($v, $agente)
+            );
+            $out[] = [
+                'tipo' => $tipo,
+                'etiqueta' => $tipos[$tipo],
+                'fecha' => $fecha,
+                'turno' => $turno,
+                'agente' => $agente,
+                'cubierto' => $cubierto,
+                'pasado' => Fechas::inicioTurno($fecha, $turno) <= $ahora,
+            ];
+        }
+        usort($out, fn ($a, $b) => [$a['fecha'], $a['turno'], str_pad($a['agente']->numero, 10, '0', STR_PAD_LEFT)]
+            <=> [$b['fecha'], $b['turno'], str_pad($b['agente']->numero, 10, '0', STR_PAD_LEFT)]);
+
+        return $out;
+    }
+
+    /** Publica la plaza que cubre una vacación, un AP o un día de compensación ya aprobado. */
+    public function publicarCobertura(Policia $u, string $tipo, string $fecha, string $turno, int $pid): int
+    {
+        if (! $this->puedeEnlaceDotacion($u)) {
+            throw new ErrorNegocio('No tienes permiso para crear turnos extra.');
+        }
+
+        return $this->crearCobertura($u, $tipo, $fecha, $turno, $pid);
     }
 
     /** Un turno sugerido por cada servicio de vacaciones aprobado en el periodo (no crea nada). */
@@ -1006,6 +1087,19 @@ class TurnoExtraService
         if (! $this->puedeGestionar($u)) {
             throw new ErrorNegocio('No tienes permiso para crear turnos extra.');
         }
+
+        return $this->crearCobertura($u, 'vacaciones', $fecha, $turno, $pid);
+    }
+
+    /** Crea la plaza de cobertura y avisa a la plantilla. */
+    private function crearCobertura(Policia $u, string $tipo, string $fecha, string $turno, int $pid): int
+    {
+        $tipos = [
+            'vacaciones' => ['dia' => 'vacaciones', 'falta' => 'vacaciones aprobadas', 'motivo' => 'Cobertura por vacaciones'],
+            'ap' => ['dia' => 'ap', 'falta' => 'un AP aprobado', 'motivo' => 'Cobertura por AP'],
+            'compensacion' => ['dia' => 'compensacion', 'falta' => 'compensación aprobada', 'motivo' => 'Cobertura por compensación'],
+        ];
+        $cfg = $tipos[$tipo] ?? throw new ErrorNegocio('El turno sugerido no es válido.');
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || ! in_array($turno, ['dia', 'noche'], true)) {
             throw new ErrorNegocio('El turno sugerido no es válido.');
         }
@@ -1014,20 +1108,23 @@ class TurnoExtraService
         }
         $p = Policia::find($pid);
         $agente = (object) ['id' => $pid, 'numero' => (string) ($p?->numero_interno ?: $pid)];
-        [$id, $plazas, $motivo] = ComoUsuario::autorizado($u, function () use ($u, $fecha, $turno, $agente) {
+        [$id, $plazas, $motivo] = ComoUsuario::autorizado($u, function () use ($u, $fecha, $turno, $agente, $tipo, $cfg) {
             DB::select('select pg_advisory_xact_lock(hashtext(?))', ["vacantes|{$fecha}|{$turno}"]);
             $tiene = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
-                ->where('c.policia_id', $agente->id)->where('d.fecha', $fecha)->where('d.tipo', 'vacaciones')->where('d.turno', $turno)->exists();
+                ->where('c.policia_id', $agente->id)->where('d.fecha', $fecha)->where('d.tipo', $cfg['dia'])->where('d.turno', $turno)->exists();
             if (! $tiene) {
-                throw new ErrorNegocio("El Nº {$agente->numero} no tiene vacaciones aprobadas de ".CuadranteMensual::labelTurno($turno).' el '.Fechas::corta($fecha).'.');
+                throw new ErrorNegocio("El Nº {$agente->numero} no tiene {$cfg['falta']} de ".CuadranteMensual::labelTurno($turno).' el '.Fechas::corta($fecha).'.');
             }
             $g = $this->grupoDe($fecha, $turno, true);
-            if ($g && $g['vacantes']->contains(fn ($v) => self::esCoberturaVacaciones($v) && self::cubreA($v, $agente))) {
+            if ($g && $g['vacantes']->contains(fn ($v) => self::esCoberturaDe($v, $tipo) && self::cubreA($v, $agente))) {
                 throw new ErrorNegocio("El turno extra del Nº {$agente->numero} el ".Fechas::corta($fecha).' ya está publicado.');
             }
-            $motivo = "Cobertura por vacaciones · Nº {$agente->numero} · id {$agente->id}";
+            $motivo = "{$cfg['motivo']} · Nº {$agente->numero} · id {$agente->id}";
+            if (mb_strlen($motivo) > 180) {
+                $motivo = "{$cfg['motivo']} · id {$agente->id}";
+            }
             $id = $this->insertarPlaza($fecha, $turno, $motivo, (int) $u->id, $g['limite'] ?? null, false, false, $g ? $this->inscritosActivosDe($g['vacantes']) : []);
-            if ($g) { // la convocatoria vuelve a estar abierta con una plaza más
+            if ($g) {
                 DB::table(self::TABLA)->whereIn('id', $g['vacantes']->pluck('id'))->update(['sin_limite_plazas' => false, 'cubierto_manual' => false, 'prioridad_snapshot' => null]);
             }
 

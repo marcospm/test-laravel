@@ -4,17 +4,6 @@
 
 @section('content')
 <div class="container">
-    @if ($cfg['ruta'] === 'vacaciones' && app(\App\Services\TurnoExtraService::class)->puedeGestionar(auth()->user()))
-        <div class="card" style="margin-bottom:1rem"><div class="card-body">
-            <h2 style="margin-top:0">Cubrir vacaciones con turnos extra</h2>
-            <p class="text-muted" style="margin-top:0">Elige un tramo. Aparece un turno sugerido por cada servicio de vacaciones ya aprobado. Publicas el que quieras, uno a uno. No mira la dotación mínima.</p>
-            <form method="GET" action="{{ route('turnos-extra.vacaciones') }}" class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
-                <div class="form-group" style="margin:0"><label class="form-label" for="vac-extra-desde">Desde</label><input class="form-control" type="date" id="vac-extra-desde" name="desde" required></div>
-                <div class="form-group" style="margin:0"><label class="form-label" for="vac-extra-hasta">Hasta</label><input class="form-control" type="date" id="vac-extra-hasta" name="hasta" required></div>
-                <button class="btn btn-secondary" type="submit">Ver turnos sugeridos</button>
-            </form>
-        </div></div>
-    @endif
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>{{ $cfg['titulo'] }}</h1>

@@ -114,6 +114,8 @@ class TurnoExtraController extends Controller
             'hojasPendientes' => $this->local->puedeGestionar($u) ? DB::table('app_hojas_horas_extra')->where('estado', 'enviada')->count() : 0,
             'crearFecha' => $fecha($request->query('crearFecha')),
             'crearTurno' => in_array($request->query('crearTurno'), ['dia', 'noche'], true) ? $request->query('crearTurno') : null,
+            'puedeRevisar' => $this->local->puedeEnlaceDotacion($u),
+            'ausencias' => $this->local->puedeEnlaceDotacion($u) ? $this->local->ausenciasPorCubrir() : [],
         ]);
     }
 
@@ -335,6 +337,25 @@ class TurnoExtraController extends Controller
         }
 
         return view('turnos-extra.vacaciones', $r + ['desde' => $desde, 'hasta' => $hasta, 'hoy' => Fechas::hoy()]);
+    }
+
+    /** Crea el turno extra de una vacación, un AP o un día de compensación ya aprobado. */
+    public function publicarCobertura(Request $request)
+    {
+        $d = $request->validate([
+            'tipo' => ['required', 'in:vacaciones,ap,compensacion'],
+            'fecha' => ['required', 'date_format:Y-m-d'],
+            'turno' => ['required', 'in:dia,noche'],
+            'policia_id' => ['required', 'integer'],
+        ]);
+        try {
+            $this->local->publicarCobertura($request->user(), $d['tipo'], $d['fecha'], $d['turno'], (int) $d['policia_id']);
+        } catch (ErrorNegocio $e) {
+            return redirect()->route('turnos-extra.index')->withErrors(['cobertura' => $e->getMessage()]);
+        }
+        $etiq = ['vacaciones' => 'vacaciones', 'ap' => 'AP', 'compensacion' => 'compensación'][$d['tipo']];
+
+        return redirect()->route('turnos-extra.index')->with('status', 'Turno extra publicado el '.Fechas::corta($d['fecha']).' ('.CuadranteMensual::labelTurno($d['turno']).") para cubrir {$etiq}.");
     }
 
     public function publicarVacacion(Request $request)

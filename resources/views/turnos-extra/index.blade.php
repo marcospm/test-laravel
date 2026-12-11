@@ -15,7 +15,7 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Turnos extra</h1>
-            <p class="text-muted">Todos los turnos, de la fecha más reciente a la más antigua. Los filtros de abajo acotan la lista.</p>
+            <p class="text-muted">@if ($puedeRevisar || $puedeCrear)Arriba están las ausencias aprobadas y el formulario para publicar. Debajo, los turnos ya convocados, del más reciente al más antiguo.@else Los turnos ya convocados, del más reciente al más antiguo.@endif</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas extra</a>
@@ -25,16 +25,81 @@
         </div>
     </div>
 
+    @if ($puedeRevisar)
+        @php
+            $listaAus = collect($ausencias);
+            $pendientesAus = $listaAus->where('cubierto', false)->where('pasado', false)->count();
+            $cubiertasAus = $listaAus->where('cubierto', true)->count();
+            $porMes = $listaAus->groupBy(fn ($a) => substr($a['fecha'], 0, 7));
+            $meses = \App\Support\CuadranteMensual::MESES;
+        @endphp
+        <details class="card te-plegable mb-4" @if ($pendientesAus) open @endif>
+            <summary>
+                <span>Ausencias aprobadas por cubrir</span>
+                <span class="text-muted te-plegable-meta">{{ $pendientesAus }} pendiente(s)@if ($cubiertasAus) · {{ $cubiertasAus }} cubierta(s)@endif</span>
+            </summary>
+            <div class="te-plegable-body">
+                <p class="text-muted" style="margin-top:0">Vacaciones, asuntos propios y días de compensación ya aplicados, de hoy en adelante. Creas el turno extra solo si hace falta. Cuando está publicado, la fila queda cubierta.</p>
+                @if ($listaAus->isEmpty())
+                    <p class="text-muted" style="margin-bottom:0">No hay ninguna a partir de hoy.</p>
+                @else
+                    @foreach ($porMes as $ym => $filas)
+                        @php
+                            $nPend = $filas->where('cubierto', false)->where('pasado', false)->count();
+                            [$y, $m] = array_map('intval', explode('-', $ym));
+                        @endphp
+                        <details class="te-mes" @if ($nPend) open @endif>
+                            <summary>{{ ucfirst($meses[$m] ?? $ym) }} {{ $y }} <span class="text-muted">· {{ $nPend }} pendiente(s)</span></summary>
+                            <div class="table-responsive">
+                                <table class="table table-stack-mobile">
+                                    <thead><tr><th>Tipo</th><th>Agente</th><th>Fecha</th><th>Turno</th><th>Estado</th><th></th></tr></thead>
+                                    <tbody>
+                                    @foreach ($filas as $a)
+                                        <tr>
+                                            <td data-label="Tipo">{{ $a['etiqueta'] }}</td>
+                                            <td data-label="Agente">Nº {{ $a['agente']->numero }}@if ($a['agente']->nombre) · {{ $a['agente']->nombre }}@endif</td>
+                                            <td data-label="Fecha">{{ $F::conDia($a['fecha']) }}</td>
+                                            <td data-label="Turno"><span class="turno-badge turno-{{ $CM::normalizar($a['turno']) }}">{{ $CM::labelTurno($a['turno']) }}</span></td>
+                                            <td data-label="Estado">
+                                                @if ($a['cubierto'])<span class="badge badge-secondary">Cubierto</span>
+                                                @elseif ($a['pasado'])<span class="badge badge-secondary">Pasado</span>
+                                                @else<span class="badge badge-warning">Pendiente</span>@endif
+                                            </td>
+                                            <td data-label="">
+                                                @if (! $a['cubierto'] && ! $a['pasado'])
+                                                    <form method="POST" action="{{ route('turnos-extra.publicarCobertura') }}">@csrf
+                                                        <input type="hidden" name="tipo" value="{{ $a['tipo'] }}">
+                                                        <input type="hidden" name="fecha" value="{{ $a['fecha'] }}">
+                                                        <input type="hidden" name="turno" value="{{ $a['turno'] }}">
+                                                        <input type="hidden" name="policia_id" value="{{ $a['agente']->id }}">
+                                                        <button class="btn btn-sm btn-primary" type="submit" onclick="return confirm('¿Crear el turno extra {{ $CM::labelTurno($a['turno']) }} del {{ $F::corta($a['fecha']) }} para cubrir {{ $a['etiqueta'] === 'AP' ? 'el AP' : ($a['etiqueta'] === 'Vacaciones' ? 'las vacaciones' : 'la compensación') }} del Nº {{ $a['agente']->numero }}? Se avisará a la plantilla.')">Crear turno extra</button>
+                                                    </form>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </details>
+                    @endforeach
+                @endif
+            </div>
+        </details>
+    @endif
+
     @if ($puedeCrear)
-        <div class="card mb-4" id="card-publicar-extra"><div class="card-body">
-            <h2 class="turnos-extra-h2">Publicar turno extra</h2>
-            @if ($crearFecha)<p class="aviso-dotacion-nota">Vienes del aviso de dotación. La fecha ya está puesta: revisa día o noche y publica el turno extra.</p>@endif
-            <form method="POST" action="{{ route('turnos-extra.store') }}" id="te-form">
-                @csrf
-                @include('turnos-extra._campos', ['modo' => 'nuevo', 'd' => array_filter(['fecha' => $crearFecha, 'turno' => $crearTurno ?? null]), 'origen' => 'local', 'ref' => null])
-                <div class="form-actions"><button class="btn btn-primary" type="submit">Publicar</button></div>
-            </form>
-        </div></div>
+        <details class="card te-plegable mb-4" id="card-publicar-extra" @if ($crearFecha) open @endif>
+            <summary><span>Publicar turno extra</span><span class="text-muted te-plegable-meta">Día suelto o convocatoria</span></summary>
+            <div class="te-plegable-body">
+                @if ($crearFecha)<p class="aviso-dotacion-nota">Vienes del aviso de dotación. La fecha ya está puesta: revisa día o noche y publica el turno extra.</p>@endif
+                <form method="POST" action="{{ route('turnos-extra.store') }}" id="te-form">
+                    @csrf
+                    @include('turnos-extra._campos', ['modo' => 'nuevo', 'd' => array_filter(['fecha' => $crearFecha, 'turno' => $crearTurno ?? null]), 'origen' => 'local', 'ref' => null])
+                    <div class="form-actions"><button class="btn btn-primary" type="submit">Publicar</button></div>
+                </form>
+            </div>
+        </details>
     @endif
 
     <form method="GET" class="card mb-3"><div class="card-body"><div class="balance-toolbar">

@@ -139,6 +139,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/nuevo', 'create')->name('create');
         Route::get('/vacaciones', 'vacaciones')->name('vacaciones');
         Route::post('/vacaciones', 'publicarVacacion')->middleware('throttle:60,1')->name('publicarVacacion');
+        Route::post('/cobertura', 'publicarCobertura')->middleware('throttle:60,1')->name('publicarCobertura');
         Route::post('/', 'store')->middleware('throttle:20,1')->name('store');
         Route::get('/{ref}', 'show')->where('ref', '(local|mun)-\d+')->name('show');
         Route::get('/{ref}/editar', 'edit')->where('ref', '(local|mun)-\d+')->name('edit');
