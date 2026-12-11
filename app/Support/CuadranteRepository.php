@@ -12,7 +12,7 @@ class CuadranteRepository
 {
     public function vistaMensual(int $year, int $month, string $hoy): array
     {
-        $nDays = cal_days_in_month(CAL_GREGORIAN, $month, $year);
+        $nDays = (int) date('t', mktime(0, 0, 0, $month, 1, $year));
         $mesInicio = sprintf('%04d-%02d-01', $year, $month);
         $mesFin = sprintf('%04d-%02d-%02d', $year, $month, $nDays);
 

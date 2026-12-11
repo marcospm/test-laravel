@@ -29,7 +29,7 @@ class CuadranteMensual
     public static function build(int $year, int $month, string $hoy, array $dias, array $ausencias = [], array $caps = [], array $ordenMiembro = []): array
     {
         $month = max(1, min(12, $month));
-        $nDays = cal_days_in_month(CAL_GREGORIAN, $month, $year);
+        $nDays = (int) date('t', mktime(0, 0, 0, $month, 1, $year));
         $mesInicio = sprintf('%04d-%02d-01', $year, $month);
         $mesFin = sprintf('%04d-%02d-%02d', $year, $month, $nDays);
         $esMesActual = substr($hoy, 0, 7) === substr($mesInicio, 0, 7);
