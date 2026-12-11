@@ -23,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         $middleware->alias(['rol' => \App\Http\Middleware\Rol::class, 'pin.config' => \App\Http\Middleware\PinConfiguracion::class]);
         $middleware->appendToGroup('web', \App\Http\Middleware\AgenteActivo::class);
+        $middleware->appendToGroup('web', \App\Http\Middleware\Inactividad::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

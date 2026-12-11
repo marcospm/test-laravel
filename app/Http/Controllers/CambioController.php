@@ -86,6 +86,16 @@ class CambioController extends Controller
         return response()->json($this->cambios->asignaciones($pid, $fecha) + ['dia' => Fechas::conDia($fecha)]);
     }
 
+    /** Intercambios factibles con el turno que el agente quiere ceder. */
+    public function sugerencias(Request $request)
+    {
+        return response()->json($this->cambios->sugerir(
+            $request->user(),
+            (string) $request->query('fecha', ''),
+            (string) $request->query('turno', ''),
+        ));
+    }
+
     public function store(Request $request)
     {
         $d = $request->validate([

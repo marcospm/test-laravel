@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\TurnoExtraService;
 use App\Support\CuadranteRepository;
 use Illuminate\Http\Request;
 
@@ -34,7 +35,9 @@ class CuadranteController extends Controller
             return view('cuadrante.mio', $datos + ['fila' => $fila]);
         }
 
-        return view('cuadrante.mensual', $datos);
+        return view('cuadrante.mensual', $datos + [
+            'puedeCrearExtra' => app(TurnoExtraService::class)->puedeEnlaceDotacion($user),
+        ]);
     }
 
     /** Desplegable de meses: del año anterior al siguiente al seleccionado. */

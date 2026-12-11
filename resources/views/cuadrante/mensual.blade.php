@@ -38,10 +38,23 @@
             <tr>
                 <th class="col-agente">Agente</th>
                 @foreach ($vista['columnas'] as $col)
-                    <th data-day="{{ $col['day'] }}" @class(['col-dia', 'dia-sabado' => $col['isSabado'], 'dia-domingo' => $col['isDomingo'], 'dia-hoy' => $col['isHoy']])>
+                    @php
+                        $dot = $col['dotacion'] ?? ['partes' => [], 'texto' => ''];
+                        $bajo = count($dot['partes']) > 0;
+                        $aviso = $dot['texto'];
+                        $turnoAviso = count($dot['partes']) === 1 ? $dot['partes'][0]['turno'] : null;
+                    @endphp
+                    <th data-day="{{ $col['day'] }}" @class(['col-dia', 'dia-sabado' => $col['isSabado'], 'dia-domingo' => $col['isDomingo'], 'dia-hoy' => $col['isHoy'], 'dia-dotacion-baja' => $bajo]) @if ($aviso) title="{{ $aviso }}" @endif>
                         <button type="button" class="dia-toggle-btn" data-day="{{ $col['day'] }}" title="Filtrar por día {{ $col['day'] }}">
                             <div>{{ $col['day'] }}</div>
                         </button>
+                        @if ($bajo)
+                            @if ($puedeCrearExtra)
+                                <a href="{{ route('turnos-extra.index', array_filter(['crearFecha' => $col['fecha'], 'crearTurno' => $turnoAviso])) }}" class="dia-dotacion-link" title="Crear turno extra. {{ $aviso }}">!</a>
+                            @else
+                                <span class="dia-dotacion-marca" title="{{ $aviso }}">!</span>
+                            @endif
+                        @endif
                         <div class="col-dia-inicial">{{ $col['inicial'] }}</div>
                     </th>
                 @endforeach
@@ -97,7 +110,7 @@
         </table>
     </div>
 
-    @include('partials.leyenda', ['clase' => 'no-print', 'conCap' => count($vista['caps']) > 0])
+    @include('partials.leyenda', ['clase' => 'no-print', 'conCap' => count($vista['caps']) > 0, 'dotacion' => true, 'puedeCrearExtra' => $puedeCrearExtra])
 </div>
 </div>
 @endsection

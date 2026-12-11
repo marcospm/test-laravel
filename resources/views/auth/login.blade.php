@@ -15,6 +15,7 @@
                 @if ($errors->any())
                     <div class="alert alert-danger">{{ $errors->first() }}</div>
                 @endif
+                <div class="alert alert-danger" id="aviso-sesion" hidden></div>
                 <form method="POST" action="{{ url('/login') }}">
                     @csrf
                     <div class="form-group">
@@ -36,3 +37,19 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    var aviso = '';
+    try { aviso = localStorage.getItem('cuadrante-aviso-sesion') || ''; localStorage.removeItem('cuadrante-aviso-sesion'); } catch (e) {}
+    var ya = document.querySelector('.login-card .alert:not(#aviso-sesion)');
+    var box = document.getElementById('aviso-sesion');
+    if (!aviso || !box) return;
+    if (ya && ya.textContent.trim() && ya.textContent.indexOf('caducado') === -1) return;
+    if (ya) ya.hidden = true;
+    box.hidden = false;
+    box.textContent = aviso;
+})();
+</script>
+@endpush

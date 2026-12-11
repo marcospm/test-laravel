@@ -113,6 +113,7 @@ class TurnoExtraController extends Controller
             'puedeCrear' => $this->local->puedeGestionar($u), 'puedeMunicipal' => $this->mun->puedeCrear($u),
             'hojasPendientes' => $this->local->puedeGestionar($u) ? DB::table('app_hojas_horas_extra')->where('estado', 'enviada')->count() : 0,
             'crearFecha' => $fecha($request->query('crearFecha')),
+            'crearTurno' => in_array($request->query('crearTurno'), ['dia', 'noche'], true) ? $request->query('crearTurno') : null,
         ]);
     }
 

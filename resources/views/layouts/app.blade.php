@@ -42,7 +42,7 @@
                 <a href="{{ route('notificaciones') }}" class="nav-link nav-link-main" style="position:relative" title="Notificaciones" aria-label="Notificaciones{{ $sinLeer ? ' ('.$sinLeer.' sin leer)' : '' }}">🔔@if ($sinLeer)<span class="nav-notif-badge">{{ $sinLeer > 99 ? '99+' : $sinLeer }}</span>@endif</a>
                 <a href="{{ route('dashboard') }}" class="nav-link nav-link-main">Inicio</a>
                 <a href="{{ route('perfil') }}" class="nav-link nav-link-main" title="Mi perfil">Perfil</a>
-                <form method="POST" action="{{ route('logout') }}" style="display:inline">
+                <form method="POST" action="{{ route('logout') }}" id="form-logout" style="display:inline">
                     @csrf
                     <button type="submit" class="nav-link nav-link-logout">
                         <span class="nav-logout-full">Cerrar sesión</span>
@@ -70,6 +70,77 @@
         @yield('content')
     </main>
 </div>
+@auth
+<script>
+(function () {
+    var KEY = 'cuadrante-ultimo-uso';
+    var AVISO = 'cuadrante-aviso-sesion';
+    var LIMITE = 5 * 60 * 1000;
+    var pingCada = 30000;
+    var ultimoPing = 0;
+    var freno = null;
+    var urlPing = @json(route('sesion.actividad'));
+    var token = document.querySelector('#form-logout input[name="_token"]');
+    token = token ? token.value : '';
+
+    function ahora() { try { localStorage.setItem(KEY, String(Date.now())); } catch (e) {} }
+    function leido() {
+        try { return Number(localStorage.getItem(KEY) || 0); } catch (e) { return Date.now(); }
+    }
+    function cerrar(motivo, mensaje) {
+        if (window.__cerrandoSesion) return;
+        window.__cerrandoSesion = true;
+        try {
+            localStorage.setItem(AVISO, mensaje);
+            localStorage.removeItem(KEY);
+        } catch (e) {}
+        var f = document.getElementById('form-logout');
+        if (!f) { location.href = @json(route('login')); return; }
+        var input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'motivo';
+        input.value = motivo;
+        f.appendChild(input);
+        f.submit();
+    }
+    function ping() {
+        var t = Date.now();
+        if (t - ultimoPing < pingCada) return;
+        ultimoPing = t;
+        fetch(urlPing, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' }).then(function (r) {
+            if (r.status !== 401) return;
+            return r.json().then(function (d) {
+                cerrar('inactividad', (d && d.message) || 'La sesión ha expirado por inactividad (más de 5 minutos sin uso).');
+            });
+        }).catch(function () {});
+    }
+    function actividad() {
+        if (freno) return;
+        freno = setTimeout(function () { freno = null; }, 1000);
+        ahora();
+        ping();
+    }
+    ahora();
+    ['click', 'keydown', 'mousemove', 'touchstart', 'scroll'].forEach(function (evt) {
+        window.addEventListener(evt, actividad, { passive: true });
+    });
+    document.getElementById('form-logout').addEventListener('submit', function () {
+        try { localStorage.removeItem(KEY); } catch (e) {}
+    });
+    window.addEventListener('storage', function (e) {
+        if (e.key !== KEY || e.newValue) return;
+        var aviso = '';
+        try { aviso = localStorage.getItem(AVISO) || ''; } catch (err) {}
+        cerrar(aviso ? 'inactividad' : 'otra', aviso || 'La sesión se ha cerrado en otra pestaña.');
+    });
+    setInterval(function () {
+        if (leido() && Date.now() - leido() > LIMITE) {
+            cerrar('inactividad', 'La sesión ha expirado por inactividad (más de 5 minutos sin uso).');
+        }
+    }, 10000);
+})();
+</script>
+@endauth
 @stack('scripts')
 <script>
 // Aviso al salir con cambios sin guardar en formularios largos (hojas de servicio, etc.).

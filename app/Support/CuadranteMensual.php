@@ -8,8 +8,9 @@ namespace App\Support;
  * Traducción a PHP de buildVistaMensual / celdaMensualFromDias de la app original
  * (js/services/cuadranteService.js). Es PHP puro: recibe filas ya leídas de la BD.
  *
- * Pendiente de fases siguientes: vacantes de turnos extra, alerta de dotación,
+ * Pendiente de fases siguientes: vacantes de turnos extra,
  * marca de servicio extraordinario (D*) y excepción de ajustes manuales.
+ * La alerta de menos de 3 policías se calcula en CuadranteRepository.
  */
 class CuadranteMensual
 {

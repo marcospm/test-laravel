@@ -108,6 +108,286 @@ class CambioTurnoService
         return $op ? ['opciones' => $op] : ['opciones' => [], 'mensaje' => 'No tiene asignación el '.Fechas::corta($f).'.'];
     }
 
+    /**
+     * Intercambios que pasarían las mismas reglas que crear() (cambioTurnoSugerencias.js):
+     * mismo año, antelación, sin AP/vacaciones/compensación, sin cambio ya autorizado,
+     * extra solo contra extra, día libre para recibir el turno y jornada/descanso válidos.
+     *
+     * @return array{ok: bool, motivo?: string, anio?: int, fecha?: string, turno?: string, turnoLabel?: string, fechaLabel?: string, esExtra?: bool, total?: int, items?: list<array{destinatarioId: int, fecha: string, turno: string, persona: string, fechaLabel: string, turnoLabel: string}>}
+     */
+    public function sugerir(Policia $sol, string $fecha, string $turno): array
+    {
+        $fecha = substr($fecha, 0, 10);
+        $turno = trim($turno);
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || $turno === '') {
+            return ['ok' => false, 'motivo' => 'Elige primero la fecha y el turno que quieres cambiar.'];
+        }
+        if ($turno === 'libre') {
+            return ['ok' => false, 'motivo' => 'No puedes ceder un día libre. Elige un turno de trabajo.'];
+        }
+
+        $info = $this->asignaciones((int) $sol->id, $fecha);
+        if (! in_array($turno, array_column($info['opciones'], 'value'), true)) {
+            return ['ok' => false, 'motivo' => $info['mensaje'] ?? 'Ese día no tienes esa asignación.'];
+        }
+
+        $anio = (int) substr($fecha, 0, 4);
+        $horas = $this->horasAntelacion();
+        try {
+            $this->assertAntelacion($fecha, $turno, $horas, 'turno que quieres cambiar');
+        } catch (ErrorNegocio $e) {
+            return ['ok' => false, 'motivo' => $e->getMessage()];
+        }
+
+        $abierta = DB::table(self::TABLA)->where('solicitante_id', $sol->id)
+            ->whereIn('estado', ['pendiente_destinatario', 'pendiente_aprobaciones'])
+            ->where('fecha_solicitante', $fecha)->where('turno_solicitante', $turno)->exists();
+        if ($abierta) {
+            return ['ok' => false, 'motivo' => 'Ya tienes una propuesta de cambio abierta para ese turno. Cancélala antes de pedir otra.'];
+        }
+
+        $idx = $this->indiceParaSugerencias($anio);
+        $solId = (int) $sol->id;
+        $claveSol = "{$solId}|{$fecha}";
+        if (isset($idx['previo'][$claveSol])) {
+            return ['ok' => false, 'motivo' => 'Ya existe un cambio autorizado que afecta al '.Fechas::corta($fecha).' para este agente (Art. 9).'];
+        }
+
+        $solExtra = $this->marcadoExtra($idx['extras'], $solId, $fecha, $turno);
+        $limite = (new \DateTimeImmutable('now', Fechas::tz()))->modify("+{$horas} hours");
+        $items = [];
+
+        $colegas = Policia::query()->where('id', '!=', $solId)
+            ->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))
+            ->where(fn ($w) => $w->whereNull('activo')->orWhere('activo', true))
+            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")
+            ->get(['id', 'numero_interno', 'username', 'grupo']);
+
+        foreach ($colegas as $colega) {
+            $destId = (int) $colega->id;
+            if (isset($idx['bloqueado']["{$destId}|{$fecha}"]) || isset($idx['previo']["{$destId}|{$fecha}"])) {
+                continue;
+            }
+            foreach ($idx['dias'][$destId] ?? [] as $dia) {
+                if (isset($idx['bloqueado']["{$solId}|{$dia['fecha']}"]) || isset($idx['previo']["{$solId}|{$dia['fecha']}"])) {
+                    continue;
+                }
+                if ($fecha !== $dia['fecha'] && (! empty($idx['trabajo']["{$solId}|{$dia['fecha']}"]) || ! empty($idx['trabajo']["{$destId}|{$fecha}"]))) {
+                    continue;
+                }
+                foreach ($dia['opciones'] as $turnoDest) {
+                    if ($dia['fecha'] === $fecha && $turnoDest === $turno) {
+                        continue;
+                    }
+                    if ($solExtra !== $this->marcadoExtra($idx['extras'], $destId, $dia['fecha'], $turnoDest)) {
+                        continue;
+                    }
+                    if (! $this->cumpleAntelacion($dia['fecha'], $turnoDest, $limite)) {
+                        continue;
+                    }
+                    if (! $this->jornadaTrasIntercambio($solId, $destId, $fecha, $turno, $dia['fecha'], $turnoDest, $idx['trabajo'], self::num($sol), self::num($colega))) {
+                        continue;
+                    }
+                    $num = (string) ($colega->numero_interno ?: $colega->username ?: $colega->id);
+                    $items[] = [
+                        'destinatarioId' => $destId,
+                        'fecha' => $dia['fecha'],
+                        'turno' => $turnoDest,
+                        'persona' => 'Nº '.$num.($colega->grupo !== null ? ' · Grupo '.$colega->grupo : ''),
+                        'fechaLabel' => Fechas::conDia($dia['fecha']),
+                        'turnoLabel' => CuadranteMensual::labelTurno($turnoDest),
+                        'orden' => $this->ordenTurno($turnoDest),
+                        'numero' => $num,
+                    ];
+                }
+            }
+        }
+
+        usort($items, fn ($a, $b) => [$a['fecha'], $a['orden'], $a['numero']] <=> [$b['fecha'], $b['orden'], $b['numero']]);
+        foreach ($items as &$item) {
+            unset($item['orden'], $item['numero']);
+        }
+        unset($item);
+
+        return [
+            'ok' => true,
+            'anio' => $anio,
+            'fecha' => $fecha,
+            'turno' => $turno,
+            'turnoLabel' => CuadranteMensual::labelTurno($turno),
+            'fechaLabel' => Fechas::conDia($fecha),
+            'esExtra' => $solExtra,
+            'total' => count($items),
+            'items' => $items,
+        ];
+    }
+
+    /** Agenda del año (y el día anterior/posterior) para calcular sugerencias sin una consulta por candidato. */
+    private function indiceParaSugerencias(int $anio): array
+    {
+        $desde = sprintf('%04d-12-31', $anio - 1);
+        $hasta = sprintf('%04d-01-01', $anio + 1);
+        $anioIni = sprintf('%04d-01-01', $anio);
+        $anioFin = sprintf('%04d-12-31', $anio);
+        $bloqueado = [];
+        $previo = [];
+        $extras = [];
+        $trabajo = [];
+        $crudas = [];
+
+        $marcar = function (array &$set, $pid, $fecha) {
+            $id = (int) $pid;
+            $f = substr((string) $fecha, 0, 10);
+            if ($id && preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) {
+                $set["{$id}|{$f}"] = true;
+            }
+        };
+        $marcarRango = function (array &$set, $pid, $ini, $fin) use ($marcar) {
+            $d = substr((string) $ini, 0, 10);
+            $end = substr((string) $fin, 0, 10);
+            if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $end) || $d > $end) {
+                return;
+            }
+            for ($guard = 0; $d <= $end && $guard < 400; $guard++) {
+                $marcar($set, $pid, $d);
+                $d = (new \DateTimeImmutable($d))->modify('+1 day')->format('Y-m-d');
+            }
+        };
+
+        foreach (['app_solicitudes_ap', 'app_solicitudes_compensacion'] as $tabla) {
+            foreach (DB::table($tabla)->whereIn('estado', Ausencias::ACTIVOS)->whereBetween('fecha', [$desde, $hasta])->get(['solicitante_id', 'fecha']) as $s) {
+                $marcar($bloqueado, $s->solicitante_id, $s->fecha);
+            }
+        }
+        foreach (DB::table('app_solicitudes_vacaciones')->whereIn('estado', Ausencias::ACTIVOS)
+            ->where('fecha_inicio', '<=', $hasta)->where('fecha_fin', '>=', $desde)->get(['solicitante_id', 'fecha_inicio', 'fecha_fin']) as $s) {
+            $marcarRango($bloqueado, $s->solicitante_id, $s->fecha_inicio, $s->fecha_fin);
+        }
+        foreach (DB::table(self::TABLA)->where('estado', 'aprobada')
+            ->where(fn ($q) => $q->whereBetween('fecha_solicitante', [$anioIni, $anioFin])->orWhereBetween('fecha_destinatario', [$anioIni, $anioFin]))
+            ->get(['solicitante_id', 'destinatario_id', 'fecha_solicitante', 'fecha_destinatario']) as $s) {
+            foreach ([$s->solicitante_id, $s->destinatario_id] as $pid) {
+                $marcar($previo, $pid, $s->fecha_solicitante);
+                $marcar($previo, $pid, $s->fecha_destinatario);
+            }
+        }
+        foreach (DB::table('app_vacantes')->whereNotNull('policia_asignado_id')->whereBetween('fecha', [$anioIni, $anioFin])->get(['policia_asignado_id', 'fecha', 'turno']) as $v) {
+            $n = CuadranteMensual::normalizar($v->turno);
+            $f = substr((string) $v->fecha, 0, 10);
+            if ($n && $n !== 'libre') {
+                $extras[(int) $v->policia_asignado_id."|{$f}|{$n}"] = true;
+            }
+        }
+
+        foreach (DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
+            ->whereBetween('d.fecha', [$desde, $hasta])->get(['c.policia_id', 'd.fecha', 'd.tipo', 'd.turno']) as $d) {
+            $pid = (int) $d->policia_id;
+            $f = substr((string) $d->fecha, 0, 10);
+            $key = "{$pid}|{$f}";
+            if (in_array($d->tipo, ['ap', 'vacaciones', 'compensacion'], true)) {
+                $bloqueado[$key] = true;
+            }
+            if ($d->tipo === 'libre') {
+                $crudas[$key]['libre'] = true;
+                $crudas[$key]['turnos'] ??= [];
+            }
+            if ($d->tipo === 'trabajo' && $d->turno && $d->turno !== 'libre') {
+                $crudas[$key]['turnos'][] = (string) $d->turno;
+                $crudas[$key]['libre'] ??= false;
+                $trabajo[$key][] = (string) $d->turno;
+                $n = CuadranteMensual::normalizar($d->turno);
+                if ($n === 'extra') {
+                    $extras["{$pid}|{$f}|{$n}"] = true;
+                }
+            }
+        }
+
+        $dias = [];
+        foreach ($crudas as $key => $slot) {
+            if (! str_starts_with(substr($key, strpos($key, '|') + 1), (string) $anio)) {
+                continue;
+            }
+            if (isset($bloqueado[$key]) || isset($previo[$key])) {
+                continue;
+            }
+            $opciones = [];
+            $vistos = [];
+            foreach ($slot['turnos'] ?? [] as $t) {
+                if (isset($vistos[$t])) {
+                    continue;
+                }
+                $vistos[$t] = true;
+                $opciones[] = $t;
+            }
+            usort($opciones, fn ($a, $b) => $this->ordenTurno($a) <=> $this->ordenTurno($b));
+            if (! empty($slot['libre'])) {
+                $opciones[] = 'libre';
+            }
+            if (! $opciones) {
+                continue;
+            }
+            $sep = strpos($key, '|');
+            $dias[(int) substr($key, 0, $sep)][] = ['fecha' => substr($key, $sep + 1), 'opciones' => $opciones];
+        }
+
+        return compact('bloqueado', 'previo', 'extras', 'trabajo', 'dias');
+    }
+
+    private function marcadoExtra(array $extras, int $pid, string $fecha, string $turno): bool
+    {
+        $n = CuadranteMensual::normalizar($turno);
+        if (! $n || $n === 'libre') {
+            return false;
+        }
+
+        return $n === 'extra' || isset($extras["{$pid}|{$fecha}|{$n}"]);
+    }
+
+    private function cumpleAntelacion(string $fecha, string $turno, \DateTimeImmutable $limite): bool
+    {
+        try {
+            return Fechas::inicioTurno($fecha, $turno === 'libre' ? 'dia' : $turno) >= $limite;
+        } catch (ErrorNegocio) {
+            return false;
+        }
+    }
+
+    private function jornadaTrasIntercambio(int $solId, int $destId, string $fSol, string $tSol, string $fDest, string $tDest, array $trabajo, string $numSol, string $numDest): bool
+    {
+        $overlay = [];
+        $poner = function (int $pid, string $f, array $turnos) use (&$overlay) {
+            $overlay["{$pid}|{$f}"] = array_values(array_filter($turnos, fn ($t) => $t && $t !== 'libre'));
+        };
+        $poner($solId, $fSol, []);
+        $poner($solId, $fDest, [$tDest]);
+        $poner($destId, $fDest, []);
+        $poner($destId, $fSol, [$tSol]);
+        $sumar = fn (string $f, int $n) => (new \DateTimeImmutable($f))->modify(($n >= 0 ? '+' : '')."{$n} day")->format('Y-m-d');
+
+        try {
+            foreach ([[$solId, $numSol], [$destId, $numDest]] as [$pid, $num]) {
+                $fechas = [$sumar($fSol, -1), $fSol, $sumar($fSol, 1), $sumar($fDest, -1), $fDest, $sumar($fDest, 1)];
+                Jornada::assertAgenda($num, array_values(array_unique($fechas)),
+                    fn ($f) => $overlay["{$pid}|{$f}"] ?? ($trabajo["{$pid}|{$f}"] ?? []));
+            }
+
+            return true;
+        } catch (ErrorNegocio) {
+            return false;
+        }
+    }
+
+    private function ordenTurno(string $turno): int
+    {
+        return match (CuadranteMensual::normalizar($turno)) {
+            'dia' => 6 * 60,
+            'noche' => 18 * 60,
+            'extra' => preg_match('/^extra@(\d{2}):(\d{2})-/', $turno, $m) ? ((int) $m[1] * 60 + (int) $m[2]) : 19 * 60,
+            'libre' => -1,
+            default => 99 * 60,
+        };
+    }
+
     private function assertSinAusencias(object $sol, object $dest, string $fSol, string $fDest, bool $cobertura = false): void
     {
         $checks = $cobertura

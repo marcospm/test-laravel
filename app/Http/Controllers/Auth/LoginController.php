@@ -64,7 +64,15 @@ class LoginController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        $mensaje = match ((string) $request->input('motivo')) {
+            'inactividad' => \App\Http\Middleware\Inactividad::MENSAJE,
+            'otra' => 'La sesión se ha cerrado en otra pestaña.',
+            default => null,
+        };
+
+        return $mensaje
+            ? redirect()->route('login')->withErrors(['username' => $mensaje])
+            : redirect()->route('login');
     }
 
     private function credencialesIncorrectas(): ValidationException

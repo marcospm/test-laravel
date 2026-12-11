@@ -31,6 +31,7 @@ class CuadranteRepository
                 'd.fecha',
                 'd.tipo',
                 'd.turno',
+                'p.activo',
             ])
             ->orderBy('d.fecha')
             ->orderBy('d.id')
@@ -70,6 +71,7 @@ class CuadranteRepository
         $vista = CuadranteMensual::build($year, $month, $hoy, $dias, $ausencias, $caps, $this->ordenMiembros());
         $vista['ultimaActualizacion'] = $ultima;
         $this->marcarTutorYAjustes($vista, $mesInicio, $mesFin);
+        $this->marcarDotacion($vista, $dias, $ausencias, $mesInicio, $mesFin);
 
         return $vista;
     }
@@ -137,5 +139,89 @@ class CuadranteRepository
             unset($c);
         }
         unset($fila);
+    }
+
+    /**
+     * Día o Noche con cuadrante programado y menos de 3 policías de servicio.
+     * No cuentan AP, vacaciones, baja, compensación ni policía tutor.
+     */
+    private function marcarDotacion(array &$vista, array $dias, array $ausencias, string $ini, string $fin): void
+    {
+        $tutor = [];
+        try {
+            foreach (DB::table('app_policia_tutor')->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->get() as $t) {
+                $tutor[(int) $t->policia_id][] = [substr((string) $t->fecha_inicio, 0, 10), substr((string) $t->fecha_fin, 0, 10)];
+            }
+        } catch (Throwable) {
+        }
+
+        $overlay = [];
+        foreach ($ausencias as $a) {
+            $desde = substr((string) $a['fecha_inicio'], 0, 10);
+            $hasta = substr((string) $a['fecha_fin'], 0, 10);
+            if ($hasta < $ini || $desde > $fin) {
+                continue;
+            }
+            $d = max($desde, $ini);
+            $end = min($hasta, $fin);
+            for ($guard = 0; $d <= $end && $guard < 40; $guard++) {
+                $overlay[(int) $a['policia_id'].'|'.$d] = true;
+                $d = (new \DateTimeImmutable($d))->modify('+1 day')->format('Y-m-d');
+            }
+        }
+
+        $esTutor = function (int $pid, string $fecha) use ($tutor): bool {
+            foreach ($tutor[$pid] ?? [] as [$a, $b]) {
+                if ($fecha >= $a && $fecha <= $b) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+
+        $conteo = [];
+        $vistos = [];
+        foreach ($dias as $dia) {
+            $fecha = substr((string) $dia['fecha'], 0, 10);
+            $turno = CuadranteMensual::normalizar($dia['turno'] ?? null);
+            if (! in_array($turno, ['dia', 'noche'], true) || ($dia['tipo'] ?? '') === 'libre') {
+                continue;
+            }
+            if (in_array($dia['activo'] ?? null, [false, 0, '0', 'f', 'false'], true)) {
+                continue;
+            }
+            $pid = (int) $dia['policia_id'];
+            $clave = "{$pid}|{$fecha}|{$turno}";
+            if (isset($vistos[$clave])) {
+                continue;
+            }
+            $vistos[$clave] = true;
+            $conteo[$fecha][$turno]['programado'] = ($conteo[$fecha][$turno]['programado'] ?? 0) + 1;
+            $ausente = in_array($dia['tipo'] ?? '', ['ap', 'vacaciones', 'baja', 'compensacion'], true)
+                || (isset($overlay["{$pid}|{$fecha}"]) && ! in_array($dia['tipo'] ?? '', ['ap', 'compensacion'], true));
+            if (! $ausente && ($dia['tipo'] ?? '') === 'trabajo' && ! $esTutor($pid, $fecha)) {
+                $conteo[$fecha][$turno]['disponibles'] = ($conteo[$fecha][$turno]['disponibles'] ?? 0) + 1;
+            }
+        }
+
+        foreach ($vista['columnas'] as &$col) {
+            $partes = [];
+            foreach (['dia' => 'Día', 'noche' => 'Noche'] as $turno => $label) {
+                $info = $conteo[$col['fecha']][$turno] ?? null;
+                if (! $info || ($info['programado'] ?? 0) < 1) {
+                    continue;
+                }
+                $disponibles = $info['disponibles'] ?? 0;
+                if ($disponibles < 3) {
+                    $partes[] = ['turno' => $turno, 'label' => $label, 'disponibles' => $disponibles, 'minimo' => 3];
+                }
+            }
+            $col['dotacion'] = [
+                'partes' => $partes,
+                'texto' => implode(' · ', array_map(fn ($p) => "{$p['label']}: {$p['disponibles']} policías (mínimo {$p['minimo']})", $partes)),
+            ];
+        }
+        unset($col);
     }
 }

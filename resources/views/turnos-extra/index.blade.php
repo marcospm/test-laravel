@@ -31,7 +31,7 @@
             @if ($crearFecha)<p class="aviso-dotacion-nota">Vienes del aviso de dotación. La fecha ya está puesta: revisa día o noche y publica el turno extra.</p>@endif
             <form method="POST" action="{{ route('turnos-extra.store') }}" id="te-form">
                 @csrf
-                @include('turnos-extra._campos', ['modo' => 'nuevo', 'd' => $crearFecha ? ['fecha' => $crearFecha] : [], 'origen' => 'local', 'ref' => null])
+                @include('turnos-extra._campos', ['modo' => 'nuevo', 'd' => array_filter(['fecha' => $crearFecha, 'turno' => $crearTurno ?? null]), 'origen' => 'local', 'ref' => null])
                 <div class="form-actions"><button class="btn btn-primary" type="submit">Publicar</button></div>
             </form>
         </div></div>

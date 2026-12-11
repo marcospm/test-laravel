@@ -108,6 +108,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/nueva', 'create')->name('create');
         Route::get('/asignaciones', 'asignaciones')->name('asignaciones');
+        Route::get('/sugerencias', 'sugerencias')->name('sugerencias');
         Route::get('/historial', 'historial')->middleware('rol:mando')->name('historial');
         Route::post('/', 'store')->name('store');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
@@ -267,5 +268,6 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/modulo/{modulo}', [DashboardController::class, 'pendiente'])->name('modulo.pendiente');
 
+    Route::get('/sesion/actividad', fn () => response()->noContent())->name('sesion.actividad');
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 });
