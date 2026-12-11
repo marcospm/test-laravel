@@ -49,7 +49,8 @@ class DashboardController extends Controller
         $pendientes = rescue(fn () => app(\App\Services\PendientesService::class)->items($user), [], true);
         $porTipo = collect($pendientes)->countBy('tipo')->all();
         $claveTipo = ['ap' => 'ap', 'bajas' => 'bajas', 'compensacion' => 'compensacion', 'vacaciones' => 'vacaciones', 'cambios' => 'cambios',
-            'prolongacion' => 'prolongacion', 'turnosEspecificos' => 'turnos-especificos'];
+            'prolongacion' => 'prolongacion', 'turnosEspecificos' => 'turnos-especificos', 'vestuario' => 'vestuario', 'armamento' => 'armamento',
+            'sugerencias' => 'sugerencias', 'hojasHorasExtra' => 'hojasHorasExtra'];
         // El menú de gestión (solo admin/mando) se ve siempre: ocultarlo dejaría al admin sin acceso.
         $siempre = ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios'];
         $boton = function (string $id, string $clase = 'btn-secondary') use ($state, $siempre, $porTipo, $claveTipo) {

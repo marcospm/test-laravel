@@ -39,9 +39,29 @@ class PendientesService
                 }
             }
         }
+        $mat = app(MaterialService::class);
+        foreach (['vestuario' => 'Vestuario por revisar', 'armamento' => 'Armamento por revisar'] as $tipo => $titulo) {
+            if (! $mat->esResponsable($tipo, $u)) {
+                continue;
+            }
+            foreach (DB::table(MaterialService::TIPOS[$tipo]['tabla'])->where('estado', 'pendiente_aprobacion')->where('solicitante_id', '!=', $u->id)->orderBy('fecha')->get() as $s) {
+                $out[] = ['tipo' => $tipo, 'titulo' => $titulo, 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->fecha), 'url' => route('material.show', [$tipo, $s->id])];
+            }
+        }
+        $sug = app(SugerenciaService::class);
+        foreach (DB::table(SugerenciaService::TABLA)->orderByDesc('id')->limit(200)->get() as $s) {
+            if (! $sug->esDestinatario($s, $u) || SugerenciaService::leidaPor($s, (int) $u->id)) {
+                continue;
+            }
+            $preview = preg_replace('/\s+/u', ' ', trim((string) $s->mensaje)) ?: '';
+            if (mb_strlen($preview) > 120) {
+                $preview = mb_substr($preview, 0, 120).'…';
+            }
+            $out[] = ['tipo' => 'sugerencias', 'titulo' => 'Sugerencia por leer', 'detalle' => $preview, 'url' => route('sugerencias.show', $s->id)];
+        }
         $hojas = app(HojaHorasExtraService::class);
         if ($hojas->puedeGestionar($u) && ($n = DB::table(HojaHorasExtraService::TABLA)->where('estado', 'enviada')->count())) {
-            $out[] = ['tipo' => 'hojas', 'titulo' => "{$n} hoja(s) de horas extra por procesar", 'detalle' => '', 'url' => route('hojas.pendientes')];
+            $out[] = ['tipo' => 'hojasHorasExtra', 'titulo' => "{$n} hoja(s) de horas extra por procesar", 'detalle' => '', 'url' => route('hojas.pendientes')];
         }
 
         return $out;
