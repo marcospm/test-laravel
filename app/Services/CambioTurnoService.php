@@ -101,11 +101,14 @@ class CambioTurnoService
             $extra = $this->esExtra($pid, $f, $t);
             $op[] = ['value' => $t, 'label' => CuadranteMensual::labelTurno($t).($extra && CuadranteMensual::normalizar($t) !== 'extra' ? ' (extra)' : ''), 'esExtra' => $extra];
         }
+        if ($op) {
+            return ['opciones' => $op];
+        }
         if ($dias->contains('tipo', 'libre')) {
-            $op[] = ['value' => 'libre', 'label' => 'Día libre', 'esExtra' => false];
+            return ['opciones' => [], 'mensaje' => 'Ese día es libre ('.Fechas::corta($f).'). El cambio es turno por turno: no se puede ceder ni recibir un día libre.'];
         }
 
-        return $op ? ['opciones' => $op] : ['opciones' => [], 'mensaje' => 'No tiene asignación el '.Fechas::corta($f).'.'];
+        return ['opciones' => [], 'mensaje' => 'No tiene un turno de trabajo el '.Fechas::corta($f).'.'];
     }
 
     /**
@@ -176,7 +179,7 @@ class CambioTurnoService
                     continue;
                 }
                 foreach ($dia['opciones'] as $turnoDest) {
-                    if ($dia['fecha'] === $fecha && $turnoDest === $turno) {
+                    if ($turnoDest === 'libre' || ($dia['fecha'] === $fecha && $turnoDest === $turno)) {
                         continue;
                     }
                     if ($solExtra !== $this->marcadoExtra($idx['extras'], $destId, $dia['fecha'], $turnoDest)) {
@@ -320,9 +323,6 @@ class CambioTurnoService
                 $opciones[] = $t;
             }
             usort($opciones, fn ($a, $b) => $this->ordenTurno($a) <=> $this->ordenTurno($b));
-            if (! empty($slot['libre'])) {
-                $opciones[] = 'libre';
-            }
             if (! $opciones) {
                 continue;
             }
@@ -401,6 +401,14 @@ class CambioTurnoService
         }
     }
 
+    /** Los dos lados son un turno de trabajo. Un día libre no se cede ni se recibe. */
+    private function assertTurnoPorTurno(string $tSol, string $tDest): void
+    {
+        if ($tSol === 'libre' || $tDest === 'libre' || $tSol === '' || $tDest === '') {
+            throw new ErrorNegocio('El cambio es turno por turno. Un día libre no se intercambia: tu compañero no puede cederte su día libre ni tú puedes ceder el tuyo.');
+        }
+    }
+
     /** Art. 9: no cabe otro cambio sobre un día que ya tiene un cambio autorizado. */
     private function assertFechaSinCambioPrevio(int $pid, string $f, ?int $excluir = null): void
     {
@@ -475,12 +483,10 @@ class CambioTurnoService
         if ((int) $sol->id === (int) $dest->id) {
             throw new ErrorNegocio('No puedes solicitar un cambio contigo mismo.');
         }
-        if ($tSol === 'libre') {
-            throw new ErrorNegocio('No puedes ceder un día libre como asignación propia en el intercambio.');
-        }
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fDest) || ! $tDest) {
-            throw new ErrorNegocio('Indica el día y asignación de tu compañero.');
+            throw new ErrorNegocio('Indica el día y el turno de tu compañero.');
         }
+        $this->assertTurnoPorTurno($tSol, $tDest);
         // Primero las ausencias: dan el mensaje más claro (AP, compensación o vacaciones).
         $this->assertSinAusencias($sol, $dest, $fSol, $fDest);
         // Lo propuesto tiene que coincidir con lo que hay en el cuadrante (mejora de integridad).
@@ -595,6 +601,7 @@ class CambioTurnoService
             throw new ErrorNegocio('Solo el policía destinatario puede aceptar esta solicitud.');
         }
         $sol = Policia::find($s->solicitante_id);
+        $this->assertTurnoPorTurno((string) $s->turno_solicitante, (string) $s->turno_destinatario);
         $this->assertSinAusencias($sol, $dest, $s->fecha_solicitante, $s->fecha_destinatario);
 
         $n = ComoUsuario::run($dest, fn () => DB::table(self::TABLA)->where('id', $id)->where('estado', 'pendiente_destinatario')->update([
@@ -664,11 +671,12 @@ class CambioTurnoService
                     $this->assertFechaSinCambioPrevio((int) $p->id, $f, $id);
                 }
             }
+            $this->assertTurnoPorTurno((string) $s->turno_solicitante, (string) $s->turno_destinatario);
             $this->assertExtrasEmparejados($sol, $fSol, $s->turno_solicitante, $dest, $fDest, $s->turno_destinatario);
             $this->assertLibreDiaQueRecibe($sol, $dest, $fSol, $fDest);
             // Lo que se cede tiene que seguir en el cuadrante (puede haber cambiado desde la solicitud).
             if (! in_array($s->turno_solicitante, Jornada::turnosTrabajo((int) $sol->id, $fSol), true)
-                || ($s->turno_destinatario !== 'libre' && ! in_array($s->turno_destinatario, Jornada::turnosTrabajo((int) $dest->id, $fDest), true))) {
+                || ! in_array($s->turno_destinatario, Jornada::turnosTrabajo((int) $dest->id, $fDest), true)) {
                 throw new ErrorNegocio('El cuadrante ha cambiado desde que se pidió el cambio: los turnos ya no coinciden. Hay que pedirlo de nuevo.');
             }
             Jornada::assertTrasCambio($sol, $dest, $fSol, $s->turno_solicitante, $fDest, $s->turno_destinatario);
