@@ -24,6 +24,7 @@ class DashboardController extends Controller
         'especialidades' => ['especialidades.index', []],
         'policias' => ['policias.index', []],
         'cuadrantes' => ['cuadrantes.admin', []],
+        'configuraciones' => ['configuraciones', []],
         'prioridadExtra' => ['prioridad.index', []],
         'historialCambios' => ['cambios.historial', []],
     ];

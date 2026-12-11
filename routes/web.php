@@ -5,6 +5,7 @@ use App\Http\Controllers\BajaController;
 use App\Http\Controllers\CambioController;
 use App\Http\Controllers\CompensacionController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\ConfiguracionController;
 use App\Http\Controllers\CuadranteAdminController;
 use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
@@ -162,6 +163,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/ajuste', 'ajuste')->name('ajuste');
         Route::post('/ajuste', 'aplicarAjuste')->name('aplicarAjuste');
         Route::post('/ajuste/quitar', 'quitarAjuste')->name('quitarAjuste');
+    });
+
+    // Configuraciones (solo admin)
+    Route::middleware('rol:admin')->group(function () {
+        Route::get('/configuraciones', [ConfiguracionController::class, 'index'])->name('configuraciones');
+        Route::post('/configuraciones', [ConfiguracionController::class, 'guardar'])->name('configuraciones.guardar');
+        Route::post('/configuraciones/probar-telegram', [ConfiguracionController::class, 'probarTelegram'])->middleware('throttle:5,1')->name('configuraciones.probarTelegram');
     });
 
     Route::get('/modulo/{modulo}', [DashboardController::class, 'pendiente'])->name('modulo.pendiente');
