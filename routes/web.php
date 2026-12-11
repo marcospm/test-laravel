@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PerfilController;
+use App\Http\Controllers\ProlongacionController;
 use App\Http\Controllers\VacacionesController;
 use Illuminate\Support\Facades\Route;
 
@@ -63,6 +64,22 @@ Route::middleware('auth')->group(function () {
         Route::post('/', 'store')->name('store');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
         foreach (['aceptar', 'aprobar', 'rechazar', 'cancelar'] as $accion) {
+            Route::post("/{id}/{$accion}", $accion)->whereNumber('id')->name($accion);
+        }
+    });
+
+    // Prolongación de jornada
+    Route::prefix('prolongacion')->name('prolongacion.')->controller(ProlongacionController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/nueva', 'create')->name('create');
+        Route::get('/asignar', 'asignarForm')->name('asignarForm');
+        Route::get('/turnos', 'turnos')->name('turnos');
+        Route::post('/', 'store')->name('store');
+        Route::post('/asignar', 'asignar')->name('asignar');
+        Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+        Route::get('/{id}/editar', 'edit')->whereNumber('id')->name('edit');
+        Route::post('/{id}/editar', 'update')->whereNumber('id')->name('update');
+        foreach (['aprobar', 'rechazar', 'cancelar'] as $accion) {
             Route::post("/{id}/{$accion}", $accion)->whereNumber('id')->name($accion);
         }
     });

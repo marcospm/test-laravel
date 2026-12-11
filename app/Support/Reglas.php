@@ -53,6 +53,13 @@ class Reglas
         return $r;
     }
 
+    public function prolongacion(): array
+    {
+        $r = (array) ($this->state->rules()['prolongacion'] ?? []);
+
+        return ['maxHorasPlazoSolicitud' => self::nonNegInt($r['maxHorasPlazoSolicitud'] ?? null, 6)];
+    }
+
     public function compensacion(): array
     {
         $r = (array) ($this->state->rules()['compensacion'] ?? []);
@@ -89,6 +96,7 @@ class Reglas
             'enabled' => is_bool($tg['enabled'] ?? null) ? $tg['enabled'] : true,
             'redirectAll' => ($tg['redirectAll'] ?? false) === true,
             'redirectChatId' => self::chatId($tg['redirectChatId'] ?? null),
+            'notifyGrupoProlongacion' => ($tg['notifyGrupoProlongacion'] ?? false) === true,
         ];
     }
 
