@@ -29,9 +29,21 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
 
+        // Contexto en todos los logs: quién, dónde y una referencia que también ve el usuario.
+        $exceptions->context(fn () => [
+            'ref' => \App\Support\RegistroErrores::ref(),
+            'usuario' => rescue(fn () => auth()->id(), null, false),
+            'url' => rescue(fn () => request()->method().' '.request()->fullUrl(), null, false),
+        ]);
+        // Además del log, los errores inesperados quedan en Auditoría (persistente y visible para el admin).
+        $exceptions->reportable(function (Throwable $e) {
+            \App\Support\RegistroErrores::guardar($e);
+        });
+
         // Regla de negocio incumplida: se vuelve al formulario con el mensaje, sin perder lo escrito.
         $exceptions->dontReport(ErrorNegocio::class);
         $exceptions->render(function (ErrorNegocio $e, Request $request) {
+            \Illuminate\Support\Facades\Log::info('Acción rechazada por una regla', ['motivo' => $e->getMessage(), 'usuario' => $request->user()?->id, 'url' => $request->path()]);
             if ($request->expectsJson()) {
                 return response()->json(['message' => $e->getMessage()], 422);
             }
@@ -54,7 +66,6 @@ return Application::configure(basePath: dirname(__DIR__))
             if (config('app.debug') || $request->expectsJson()) {
                 return null;
             }
-            report($e);
             $msg = ComoUsuario::mensaje($e);
             $tecnico = str_contains($msg, 'SQLSTATE') || str_contains($msg, 'connection') || str_contains($msg, 'could not');
 
