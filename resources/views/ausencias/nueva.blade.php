@@ -35,12 +35,17 @@
                     <p class="form-help" id="f-turno-hint"></p>
                 </div>
             @endif
+            @if (!empty($cfg['periodo']))
+                <div id="f-periodo" class="form-help" style="display:none"></div>
+            @endif
             <p class="form-help" id="f-conflictos"></p>
+            @unless (!empty($cfg['sinMotivo']))
             <div class="form-group">
                 <label class="form-label" for="f-motivo">Motivo{{ ($cfg['motivoObligatorio'] ?? true) ? '' : ' (opcional)' }}</label>
                 <textarea class="form-control" name="motivo" id="f-motivo" rows="3"
                           @if ($cfg['motivoObligatorio'] ?? true) required minlength="5" @endif>{{ old('motivo', $s->motivo ?? '') }}</textarea>
             </div>
+            @endunless
             <div class="form-actions">
                 <button class="btn btn-primary" type="submit">{{ $s ? 'Guardar' : 'Enviar' }}</button>
                 <a href="{{ $s ? route($cfg['ruta'].'.show', $s->id) : route($cfg['ruta'].'.index') }}" class="btn btn-secondary">Cancelar</a>
@@ -68,9 +73,21 @@
     }
     if (rango) {
         var ini = document.getElementById('f-inicio'), fin = document.getElementById('f-fin');
-        var act = function () { if (ini.value && fin.value) pedir(ini.value, fin.value, function (i) { pintarConflictos(i.conflictos); }); };
+        var per = document.getElementById('f-periodo');
+        var act = function () {
+            if (!ini.value || !fin.value) return;
+            pedir(ini.value, fin.value, function (i) {
+                pintarConflictos(i.conflictos);
+                if (per && i.periodo) {
+                    per.style.display = '';
+                    per.className = 'form-help' + (i.periodo.ok ? '' : ' turno-hint-warning');
+                    per.innerHTML = '<strong>' + esc(i.periodo.mensaje) + '</strong>' + (i.periodo.lineas.length ? '<br>' + i.periodo.lineas.map(esc).join('<br>') : '');
+                }
+            });
+        };
         ini.addEventListener('change', function () { if (!fin.value || fin.value < ini.value) fin.value = ini.value; fin.min = ini.value; act(); });
         fin.addEventListener('change', act);
+        act();
         return;
     }
     var fecha = document.getElementById('f-fecha'), sel = document.getElementById('f-turno');

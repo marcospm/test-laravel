@@ -20,7 +20,12 @@
             <p><strong>Fecha:</strong> {{ \App\Support\Fechas::conDia($s->fecha) }}</p>
             <p><strong>Turno:</strong> {{ \App\Support\CuadranteMensual::labelTurno($s->turno) }}</p>
         @endif
-        @if (trim((string) $s->motivo) !== '')<p><strong>Motivo:</strong> {{ $s->motivo }}</p>@endif
+        @if (isset($s->dias_bloque) && $s->dias_bloque)<p><strong>Servicios:</strong> {{ $s->dias_bloque }}</p>@endif
+        @if (trim((string) ($s->motivo ?? '')) !== '')<p><strong>Motivo:</strong> {{ $s->motivo }}</p>@endif
+        @if (!empty($prioridad))
+            <p class="text-muted">Prioridad por antigüedad en este periodo: {{ $prioridad['rank'] }}.º de {{ $prioridad['total'] }}
+                (máximo {{ $prioridad['max'] }} a la vez){{ $prioridad['entra'] ? '' : ' · fuera del cupo' }}.</p>
+        @endif
         <p><strong>Estado:</strong> @include('partials.estado', ['estado' => $s->estado])</p>
         <ol class="cambio-pasos" style="margin:1rem 0;padding-left:0;list-style:none;line-height:1.6">
             <li style="color:#166534">✓ Solicitud registrada</li>
@@ -66,6 +71,12 @@
             @endif
             @if ($puedeEditar)
                 <a href="{{ route($ruta.'.edit', $s->id) }}" class="btn btn-secondary">Editar</a>
+                @if (!empty($cfg['eliminar']))
+                    <form method="POST" action="{{ route($ruta.'.destroy', $s->id) }}" onsubmit="return confirm('¿Eliminar esta solicitud? No se puede deshacer.')">
+                        @csrf
+                        <button class="btn btn-danger" type="submit">Eliminar</button>
+                    </form>
+                @endif
             @endif
             @if ($puedeCancelar)
                 <details class="accion-motivo">

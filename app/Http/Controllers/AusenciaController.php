@@ -95,7 +95,7 @@ abstract class AusenciaController extends Controller
         $data = $request->validate($rango ? [
             'fecha_inicio' => ['required', 'date_format:Y-m-d'],
             'fecha_fin' => ['required', 'date_format:Y-m-d'],
-            'motivo' => ['required', 'string', 'max:1000'],
+            'motivo' => [($this->cfg()['sinMotivo'] ?? false) ? 'nullable' : 'required', 'string', 'max:1000'],
         ] : [
             'fecha' => ['required', 'date_format:Y-m-d'],
             'turno' => ['required', 'string', 'max:40'],

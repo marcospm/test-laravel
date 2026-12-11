@@ -15,6 +15,7 @@ class DashboardController extends Controller
         'ap' => ['ap.index', []],
         'compensacion' => ['compensacion.index', []],
         'bajas' => ['bajas.index', []],
+        'vacaciones' => ['vacaciones.index', []],
     ];
 
     public function index(Request $request, AppState $state)

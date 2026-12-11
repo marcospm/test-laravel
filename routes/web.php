@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PerfilController;
+use App\Http\Controllers\VacacionesController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -26,7 +27,13 @@ Route::middleware('auth')->group(function () {
     Route::post('/perfil/password', [PerfilController::class, 'password'])->name('perfil.password')->middleware('throttle:5,1');
 
     // Ausencias: AP, compensación y bajas (mismas pantallas y acciones).
-    foreach (['ap' => ApController::class, 'compensacion' => CompensacionController::class, 'bajas' => BajaController::class] as $ruta => $ctrl) {
+    $ausencias = [
+        'ap' => ApController::class,
+        'compensacion' => CompensacionController::class,
+        'bajas' => BajaController::class,
+        'vacaciones' => VacacionesController::class,
+    ];
+    foreach ($ausencias as $ruta => $ctrl) {
         Route::prefix($ruta)->name("{$ruta}.")->controller($ctrl)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/nueva', 'create')->name('create');
@@ -40,6 +47,11 @@ Route::middleware('auth')->group(function () {
     }
     Route::get('/bajas/{id}/editar', [BajaController::class, 'edit'])->whereNumber('id')->name('bajas.edit');
     Route::post('/bajas/{id}/editar', [BajaController::class, 'update'])->whereNumber('id')->name('bajas.update');
+    Route::middleware('rol:admin')->group(function () {
+        Route::get('/vacaciones/{id}/editar', [VacacionesController::class, 'edit'])->whereNumber('id')->name('vacaciones.edit');
+        Route::post('/vacaciones/{id}/editar', [VacacionesController::class, 'update'])->whereNumber('id')->name('vacaciones.update');
+        Route::post('/vacaciones/{id}/eliminar', [VacacionesController::class, 'destroy'])->whereNumber('id')->name('vacaciones.destroy');
+    });
 
     Route::get('/modulo/{modulo}', [DashboardController::class, 'pendiente'])->name('modulo.pendiente');
 
