@@ -11,6 +11,16 @@
             · Categoría: <strong>{{ $user->categoria }}</strong>
         </p>
     </div>
+    @if (count($pendientes))
+        <div class="card mb-4" style="border-color:#fcd34d;background:#fffbeb"><div class="card-body">
+            <h2 style="margin:0 0 0.5rem;font-size:1.05rem">Pendiente de tu respuesta ({{ count($pendientes) }})</h2>
+            @foreach (array_slice($pendientes, 0, 8) as $p)
+                <a href="{{ $p['url'] }}" class="d-flex gap-2" style="justify-content:space-between;padding:0.45rem 0;border-bottom:1px solid #fde68a;color:inherit;text-decoration:none;flex-wrap:wrap">
+                    <strong>{{ $p['titulo'] }}</strong><span class="text-muted">{{ $p['detalle'] }} →</span></a>
+            @endforeach
+            @if (count($pendientes) > 8)<p class="text-muted" style="margin:0.5rem 0 0">y {{ count($pendientes) - 8 }} más en cada apartado.</p>@endif
+        </div></div>
+    @endif
     <div class="modulos-grid">
         <section class="modulo-card modulo-cuadrante">
             <div class="modulo-card-header">

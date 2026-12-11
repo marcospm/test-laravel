@@ -83,6 +83,7 @@ class DashboardController extends Controller
             'usuario' => array_values($usuario),
             'supervisor' => array_values($supervisorSecciones),
             'adminSecciones' => array_values($adminSecciones),
+            'pendientes' => rescue(fn () => app(\App\Services\PendientesService::class)->items($user), [], true),
         ]);
     }
 
