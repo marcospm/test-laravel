@@ -119,7 +119,8 @@ class BajaService extends AusenciaService
 
         $vacantes = 0;
         try {
-            $vacantes = ComoUsuario::run($user, fn () => $this->efectosAprobacion($user, $sol, $id, $diasBaja));
+            // Efectos de una aprobación ya autorizada (también si aprueba el responsable directo).
+            $vacantes = ComoUsuario::autorizado($user, fn () => $this->efectosAprobacion($user, $sol, $id, $diasBaja));
         } catch (ErrorNegocio $e) {
             // Igual que en la app original: la baja ya está aprobada aunque falle algún efecto.
             Log::warning('Baja aprobada, pero no se aplicaron sus efectos', ['baja' => $id, 'error' => $e->getMessage()]);
@@ -272,7 +273,7 @@ class BajaService extends AusenciaService
         $this->resolver($user, $id, 'cancelar', $motivo);
         if ($estabaAprobada) {
             try {
-                ComoUsuario::run($user, function () use ($id) {
+                ComoUsuario::autorizado($user, function () use ($id) {
                     DB::table('app_vacantes')->where('solicitud_baja_id', $id)->whereNull('policia_asignado_id')->delete();
                     DB::table('app_vacantes')->where('solicitud_baja_id', $id)->update(['solicitud_baja_id' => null]);
                 });

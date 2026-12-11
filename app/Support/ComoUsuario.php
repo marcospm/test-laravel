@@ -16,21 +16,34 @@ use Throwable;
  */
 class ComoUsuario
 {
-    public static function run(Policia $user, Closure $fn): mixed
+    /**
+     * Igual que run(), pero sin el rol `authenticated`: para escrituras que la app ya ha autorizado
+     * en PHP y que las políticas RLS reservan al mando (p. ej. aplicar un cambio de turno aprobado
+     * por el responsable directo, o deshacerlo cuando lo cancela el propio agente).
+     * auth.uid() sigue siendo el agente, así que los triggers y la auditoría saben quién actúa.
+     */
+    public static function autorizado(Policia $user, Closure $fn): mixed
+    {
+        return self::run($user, $fn, true);
+    }
+
+    public static function run(Policia $user, Closure $fn, bool $privilegiado = false): mixed
     {
         if (! $user->auth_user_id) {
             throw new ErrorNegocio('Tu usuario no está enlazado con Supabase Authentication.');
         }
 
         try {
-            return DB::transaction(function () use ($user, $fn) {
+            return DB::transaction(function () use ($user, $fn, $privilegiado) {
                 $sub = (string) $user->auth_user_id;
                 $claims = json_encode(['sub' => $sub, 'role' => 'authenticated']);
                 DB::select(
                     "select set_config('request.jwt.claims', ?, true), set_config('request.jwt.claim.sub', ?, true), set_config('request.jwt.claim.role', 'authenticated', true)",
                     [$claims, $sub],
                 );
-                DB::statement('set local role authenticated');
+                if (! $privilegiado) {
+                    DB::statement('set local role authenticated');
+                }
 
                 return $fn();
             });

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ApController;
 use App\Http\Controllers\BajaController;
+use App\Http\Controllers\CambioController;
 use App\Http\Controllers\CompensacionController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CuadranteController;
@@ -51,6 +52,19 @@ Route::middleware('auth')->group(function () {
         Route::get('/vacaciones/{id}/editar', [VacacionesController::class, 'edit'])->whereNumber('id')->name('vacaciones.edit');
         Route::post('/vacaciones/{id}/editar', [VacacionesController::class, 'update'])->whereNumber('id')->name('vacaciones.update');
         Route::post('/vacaciones/{id}/eliminar', [VacacionesController::class, 'destroy'])->whereNumber('id')->name('vacaciones.destroy');
+    });
+
+    // Cambios de turno
+    Route::prefix('cambios')->name('cambios.')->controller(CambioController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/nueva', 'create')->name('create');
+        Route::get('/asignaciones', 'asignaciones')->name('asignaciones');
+        Route::get('/historial', 'historial')->middleware('rol:mando')->name('historial');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+        foreach (['aceptar', 'aprobar', 'rechazar', 'cancelar'] as $accion) {
+            Route::post("/{id}/{$accion}", $accion)->whereNumber('id')->name($accion);
+        }
     });
 
     Route::get('/modulo/{modulo}', [DashboardController::class, 'pendiente'])->name('modulo.pendiente');

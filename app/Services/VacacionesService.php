@@ -370,7 +370,7 @@ class VacacionesService extends AusenciaService
         $this->resolver($user, $id, 'cancelar', $motivo);
         if ($estabaAprobada) {
             try {
-                ComoUsuario::run($user, function () use ($id) {
+                ComoUsuario::autorizado($user, function () use ($id) {
                     DB::table('app_vacantes')->where('solicitud_vacaciones_id', $id)->whereNull('policia_asignado_id')->delete();
                     DB::table('app_vacantes')->where('solicitud_vacaciones_id', $id)->update(['solicitud_vacaciones_id' => null]);
                 });
