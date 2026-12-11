@@ -78,5 +78,11 @@ document.getElementById('hx-pdf').addEventListener('click', function () {
     window.html2pdf().set({ margin: [8, 8, 8, 8], filename: @json($archivo), image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } })
         .from(document.getElementById('hx-hoja')).save().then(function () { b.disabled = false; }, function () { b.disabled = false; window.print(); });
 });
+// Desde la lista: «Imprimir» abre el diálogo y «PDF» lo descarga directamente.
+window.addEventListener('load', function () {
+    var q = new URLSearchParams(location.search);
+    if (q.has('imprimir')) setTimeout(function () { window.print(); }, 300);
+    else if (q.has('pdf')) setTimeout(function () { document.getElementById('hx-pdf').click(); }, 300);
+});
 </script>
 @endpush

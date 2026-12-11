@@ -22,10 +22,22 @@ class MaterialController extends Controller
         $t = self::tipo($request);
         $u = $request->user();
         $tabla = MaterialService::TIPOS[$t]['tabla'];
+        $vista = in_array($request->query('vista'), ['pendientes', 'historial'], true) ? $request->query('vista') : 'mias';
+        if (($vista === 'pendientes' && ! $this->svc->esResponsable($t, $u)) || ($vista === 'historial' && ! $this->svc->puedeVerHistorial($t, $u))) {
+            return redirect()->route('material.index', $t)->withErrors(['permiso' => "No tienes acceso a esa lista de {$t}."]);
+        }
+        $fecha = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $v) ? (string) $v : '';
+        $q = ['estado' => (string) $request->query('estado', 'all'), 'desde' => $fecha($request->query('desde')), 'hasta' => $fecha($request->query('hasta')), 'texto' => trim((string) $request->query('texto', ''))];
+        $lista = DB::table($tabla.' as s')->leftJoin('policias as p', 'p.id', '=', 's.solicitante_id')->select('s.*')
+            ->when($vista === 'mias', fn ($w) => $w->where('s.solicitante_id', $u->id))
+            ->when($vista === 'pendientes', fn ($w) => $w->where('s.estado', 'pendiente_aprobacion'))
+            ->when($vista === 'historial', fn ($w) => $w->where('s.estado', '!=', 'pendiente_aprobacion'))
+            ->when($vista !== 'pendientes' && $q['estado'] !== 'all', fn ($w) => $w->where('s.estado', $q['estado']))
+            ->when($q['desde'], fn ($w) => $w->where('s.fecha', '>=', $q['desde']))->when($q['hasta'], fn ($w) => $w->where('s.fecha', '<=', $q['hasta']))
+            ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('p.numero_interno', 'ilike', '%'.$q['texto'].'%')->orWhereRaw('s.lineas::text ilike ?', ['%'.$q['texto'].'%'])->orWhereRaw('s.fecha::text like ?', ['%'.$q['texto'].'%'])))
+            ->when($vista === 'pendientes', fn ($w) => $w->orderBy('s.fecha'), fn ($w) => $w->orderByDesc('s.id'))->paginate(10)->withQueryString();
 
-        return view('material.index', ['tipo' => $t, 'mias' => DB::table($tabla)->where('solicitante_id', $u->id)->orderByDesc('id')->limit(50)->get(),
-            'pendientes' => $this->svc->esResponsable($t, $u) ? DB::table($tabla)->where('estado', 'pendiente_aprobacion')->orderBy('fecha')->get() : collect(),
-            'historial' => $this->svc->puedeVerHistorial($t, $u) ? DB::table($tabla)->where('estado', '!=', 'pendiente_aprobacion')->orderByDesc('id')->limit(100)->get() : collect(),
+        return view('material.index', ['tipo' => $t, 'vista' => $vista, 'q' => $q, 'lista' => $lista,
             'nums' => \App\Models\Policia::pluck('numero_interno', 'id'), 'hayResponsables' => $this->svc->responsables($t)->isNotEmpty()]);
     }
 

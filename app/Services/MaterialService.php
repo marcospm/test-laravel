@@ -17,7 +17,7 @@ class MaterialService
 {
     public const TIPOS = [
         'vestuario' => ['tabla' => 'app_solicitudes_vestuario', 'rol' => 'ROLE_RESPONSABLE_VESTUARIO', 'nombre' => 'vestuario', 'talla' => true],
-        'armamento' => ['tabla' => 'app_solicitudes_armamento', 'rol' => 'ROLE_RESPONSABLE_ARMAMENTO', 'nombre' => 'armamento', 'talla' => false],
+        'armamento' => ['tabla' => 'app_solicitudes_armamento', 'rol' => 'ROLE_RESPONSABLE_ARMAMENTO', 'nombre' => 'armamento', 'talla' => false, 'tallaOpcional' => true],
     ];
 
     public function __construct(private AppState $state, private Ausencias $ausencias, private Avisos $avisos) {}
