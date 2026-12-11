@@ -179,6 +179,17 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/procesar', 'procesar')->whereNumber('id')->name('procesar');
     });
 
+    // Hojas de servicio (una por día y turno; cualquier agente las completa)
+    Route::prefix('hojas-servicio')->name('hojas-servicio.')->controller(\App\Http\Controllers\HojaServicioController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+        Route::get('/{id}/editar', 'edit')->whereNumber('id')->name('edit');
+        Route::post('/{id}', 'update')->whereNumber('id')->name('update');
+        Route::post('/{id}/agentes', 'agentes')->whereNumber('id')->name('agentes');
+        Route::post('/{id}/eliminar', 'destroy')->whereNumber('id')->name('destroy');
+    });
+
     // Administración de policías (solo admin) e impersonación
     Route::prefix('policias')->name('policias.')->middleware('rol:admin')->controller(PoliciaAdminController::class)->group(function () {
         Route::get('/', 'index')->name('index');

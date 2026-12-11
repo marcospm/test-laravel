@@ -71,5 +71,20 @@
     </main>
 </div>
 @stack('scripts')
+<script>
+// Aviso al salir con cambios sin guardar en formularios largos (hojas de servicio, etc.).
+document.querySelectorAll('form[data-confirmar-salida]').forEach(function (f) {
+    var sucio = false;
+    f.addEventListener('input', function () { sucio = true; });
+    f.addEventListener('submit', function () { sucio = false; });
+    window.addEventListener('beforeunload', function (e) { if (sucio) { e.preventDefault(); e.returnValue = ''; } });
+    document.querySelectorAll('form:not([data-confirmar-salida])').forEach(function (o) {
+        o.addEventListener('submit', function (e) {
+            if (sucio && o.id === 'form-agentes' && !confirm('Tienes cambios sin guardar en la hoja. Si continúas se perderán. ¿Continuar?')) { e.preventDefault(); return; }
+            if (o.id === 'form-agentes') { sucio = false; }
+        });
+    });
+});
+</script>
 </body>
 </html>
