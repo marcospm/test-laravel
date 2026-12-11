@@ -9,6 +9,7 @@ use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\EspecialidadController;
+use App\Http\Controllers\HojaHorasExtraController;
 use App\Http\Controllers\PrioridadController;
 use App\Http\Controllers\TurnoEspecificoController;
 use App\Http\Controllers\ProlongacionController;
@@ -122,6 +123,16 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/eliminar', 'eliminar')->whereNumber('id')->name('destroy');
         Route::post('/{id}/asignar', 'asignar')->whereNumber('id')->name('asignar');
         Route::post('/{id}/quitar/{pid}', 'quitar')->whereNumber(['id', 'pid'])->name('quitar');
+    });
+
+    // Hojas de horas extra
+    Route::prefix('hojas-horas-extra')->name('hojas.')->controller(HojaHorasExtraController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/enviadas', 'pendientes')->name('pendientes');
+        Route::get('/{origen}/{ref}', 'form')->where('origen', 'local|municipal')->whereNumber('ref')->name('form');
+        Route::post('/{origen}/{ref}', 'guardar')->where('origen', 'local|municipal')->whereNumber('ref')->name('guardar');
+        Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+        Route::post('/{id}/procesar', 'procesar')->whereNumber('id')->name('procesar');
     });
 
     Route::get('/modulo/{modulo}', [DashboardController::class, 'pendiente'])->name('modulo.pendiente');

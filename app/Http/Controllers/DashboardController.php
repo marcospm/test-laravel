@@ -20,6 +20,7 @@ class DashboardController extends Controller
         'prolongacion' => ['prolongacion.index', []],
         'turnosExtra' => ['turnos-extra.index', []],
         'turnosEspecificos' => ['turnos-especificos.index', []],
+        'hojasHorasExtra' => ['hojas.index', []],
         'especialidades' => ['especialidades.index', []],
         'prioridadExtra' => ['prioridad.index', []],
         'historialCambios' => ['cambios.historial', []],
