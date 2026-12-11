@@ -219,7 +219,10 @@ class ProlongacionService
             ."\n⏱️ ".self::duracion($minutos)."\n📝 Motivo: {$motivo}\n➡️ Cuadrante → Prolongación de jornada";
         foreach ($aprobadores as $p) {
             $this->avisos->campana((int) $p->id, 'info', "Nueva prolongación de jornada de Nº {$num}: ".self::duracion($minutos).' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
-            $this->avisos->telegram($p, $texto, 'prolongacion');
+            $this->avisos->telegram($p, $texto, 'prolongacion', ['inline_keyboard' => [
+                [['text' => '✅ OK (no cuenta)', 'callback_data' => "py|0|{$id}|{$p->id}"], ['text' => '✅ OK (cuenta)', 'callback_data' => "py|1|{$id}|{$p->id}"]],
+                [['text' => '❌ Rechazar', 'callback_data' => "pn|{$id}|{$p->id}"]],
+            ]]);
         }
         $ids = array_map(fn ($p) => (int) $p->id, $aprobadores);
         if ($u->grupo !== null) {

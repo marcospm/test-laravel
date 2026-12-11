@@ -16,6 +16,7 @@
         details.accion-motivo > summary { list-style: none; cursor: pointer; display: inline-block; }
         details.accion-motivo > summary::-webkit-details-marker { display: none; }
         details.accion-motivo[open] > summary { opacity: .8; }
+        @media (max-width: 640px) { .actions > form, .actions > details { width: 100%; } .actions > form > .btn, .actions > details > summary.btn { width: 100%; text-align: center; display: block; } }
     </style>
 </head>
 <body>

@@ -53,6 +53,15 @@ class Reglas
         return $r;
     }
 
+    /** Quién puede crear / asignar turnos extra además de admin y supervisor. */
+    public function turnosExtra(): array
+    {
+        $r = (array) ($this->state->rules()['turnosExtra'] ?? []);
+        $ids = fn ($v) => array_values(array_unique(array_filter(array_map('intval', (array) $v), fn ($n) => $n > 0)));
+
+        return ['creadoresIds' => $ids($r['creadoresIds'] ?? []), 'asignadoresIds' => $ids($r['asignadoresIds'] ?? [])];
+    }
+
     public function prolongacion(): array
     {
         $r = (array) ($this->state->rules()['prolongacion'] ?? []);

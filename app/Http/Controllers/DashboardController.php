@@ -18,6 +18,8 @@ class DashboardController extends Controller
         'vacaciones' => ['vacaciones.index', []],
         'cambios' => ['cambios.index', []],
         'prolongacion' => ['prolongacion.index', []],
+        'turnosExtra' => ['turnos-extra.index', []],
+        'prioridadExtra' => ['prioridad.index', []],
         'historialCambios' => ['cambios.historial', []],
     ];
 

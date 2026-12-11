@@ -41,23 +41,83 @@ class Avisos
     }
 
     /** Mensaje de Telegram a un agente ("👤 Para: …" + texto). */
-    public function telegram(?Policia $p, string $texto, string $clave, ?array $teclado = null): bool
+    public function telegram(?Policia $p, string $texto, string $clave, ?array $teclado = null, bool $forzar = false): bool
     {
-        if (! $p) {
-            return false;
-        }
+        $m = $p ? $this->mensajePersonal($p, $texto, $clave, $forzar) : null;
+
+        return $m ? $this->enviar($m[0], $m[1], $teclado) : false;
+    }
+
+    /** [chat, texto] de un aviso personal, o null si el agente no lo recibe. */
+    private function mensajePersonal(Policia $p, string $texto, string $clave, bool $forzar): ?array
+    {
         $prefs = $this->reglas->prefsAvisos((int) $p->id);
-        if (($prefs['telegramByKey'][$clave] ?? true) === false) {
-            return false;
+        if (! $forzar && ($prefs['telegramByKey'][$clave] ?? true) === false) {
+            return null;
         }
         $chat = Reglas::chatId($p->telegram_chat_id) ?? $this->reglas->chatIdRespaldo((int) $p->id);
         if (! $chat) {
-            return false;
+            return null;
         }
         $num = $p->numero_interno ?: ($p->username ?: '#'.$p->id);
         $dest = trim((string) $p->nombre) !== '' ? "Nº {$num} · ".trim($p->nombre) : "Nº {$num}";
 
-        return $this->enviar($chat, "👤 Para: {$dest}\n\n".trim($texto), $teclado);
+        return [$chat, "👤 Para: {$dest}\n\n".trim($texto)];
+    }
+
+    /** Mensaje al grupo de Telegram de la plantilla. */
+    public function grupo(string $texto): bool
+    {
+        $chat = Reglas::chatId(config('services.telegram.chat_id'));
+
+        return $chat ? $this->enviar($chat, $texto) : false;
+    }
+
+    /**
+     * Avisos personales a muchos agentes a la vez (convocatorias): se envían en paralelo
+     * para no dejar la página esperando. $lista = [[Policia, texto, teclado|null], ...]
+     */
+    public function telegramMasivo(array $lista, string $clave, bool $forzar = false): int
+    {
+        $tg = $this->reglas->telegram();
+        $token = config('services.telegram.bot_token');
+        if (! $tg['enabled'] || ! $token || ($tg['redirectAll'] && ! $tg['redirectChatId'])) {
+            return 0;
+        }
+        $envios = [];
+        foreach ($lista as [$p, $texto, $teclado]) {
+            if ($m = $this->mensajePersonal($p, $texto, $clave, $forzar)) {
+                [$chat, $txt] = $m;
+                if ($tg['redirectAll'] && $tg['redirectChatId'] !== $chat) {
+                    $txt = "🧪 Modo prueba · destino real: {$chat}\n\n".$txt;
+                    $chat = $tg['redirectChatId'];
+                }
+                $datos = ['chat_id' => $chat, 'text' => mb_substr($txt, 0, 4000)];
+                if ($teclado) {
+                    $datos['reply_markup'] = json_encode($teclado);
+                }
+                $envios[] = $datos;
+            }
+        }
+        $ok = 0;
+        foreach (array_chunk($envios, 20) as $lote) {
+            try {
+                $res = Http::pool(fn ($pool) => array_map(fn ($d) => $pool->asForm()->timeout(8)
+                    ->post("https://api.telegram.org/bot{$token}/sendMessage", $d), $lote));
+                foreach ($res as $r) {
+                    if ($r instanceof \Illuminate\Http\Client\Response && $r->successful()) {
+                        $ok++;
+                    }
+                }
+            } catch (Throwable $e) {
+                Log::warning('Fallo en el envío masivo a Telegram', ['error' => $e->getMessage()]);
+            }
+        }
+        if ($envios && $ok < count($envios)) {
+            Log::warning('Telegram: algunos avisos no se entregaron', ['enviados' => $ok, 'total' => count($envios)]);
+        }
+
+        return $ok;
     }
 
     /** Aviso en la campana a todo el plantel activo (notifyPlantel). */

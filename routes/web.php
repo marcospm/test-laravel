@@ -8,7 +8,9 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PerfilController;
+use App\Http\Controllers\PrioridadController;
 use App\Http\Controllers\ProlongacionController;
+use App\Http\Controllers\TurnoExtraController;
 use App\Http\Controllers\VacacionesController;
 use Illuminate\Support\Facades\Route;
 
@@ -83,6 +85,19 @@ Route::middleware('auth')->group(function () {
             Route::post("/{id}/{$accion}", $accion)->whereNumber('id')->name($accion);
         }
     });
+
+    // Turnos extra (Sa Pobla y otros municipios) y prioridad
+    Route::prefix('turnos-extra')->name('turnos-extra.')->controller(TurnoExtraController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/nuevo', 'create')->name('create');
+        Route::post('/', 'store')->middleware('throttle:20,1')->name('store');
+        Route::get('/{ref}', 'show')->where('ref', '(local|mun)-\d+')->name('show');
+        Route::get('/{ref}/editar', 'edit')->where('ref', '(local|mun)-\d+')->name('edit');
+        Route::post('/{ref}/editar', 'update')->where('ref', '(local|mun)-\d+')->name('update');
+        Route::post('/{ref}/{accion}', 'accion')->where(['ref' => '(local|mun)-\d+', 'accion' => '[a-z]+'])->middleware('throttle:60,1')->name('accion');
+    });
+    Route::get('/prioridad', [PrioridadController::class, 'index'])->name('prioridad.index');
+    Route::get('/prioridad/{id}', [PrioridadController::class, 'show'])->whereNumber('id')->name('prioridad.show');
 
     Route::get('/modulo/{modulo}', [DashboardController::class, 'pendiente'])->name('modulo.pendiente');
 
