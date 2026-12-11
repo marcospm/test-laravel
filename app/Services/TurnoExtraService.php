@@ -1024,4 +1024,34 @@ class TurnoExtraService
 
         return $id;
     }
+
+    /** Plaza para cubrir los turnos que tapa un periodo de policía tutor (marca [[PT:id]] para no duplicar). */
+    public function publicarCoberturaTutor(Policia $u, Policia $agente, string $fecha, string $turno): ?int
+    {
+        if (Fechas::inicioTurno($fecha, $turno) <= new DateTimeImmutable('now', Fechas::tz())) {
+            return null;
+        }
+        $marca = "[[PT:{$agente->id}]]";
+        $num = $agente->numero_interno ?: $agente->id;
+        $r = ComoUsuario::autorizado($u, function () use ($u, $fecha, $turno, $marca, $num) {
+            DB::select('select pg_advisory_xact_lock(hashtext(?))', ["vacantes|{$fecha}|{$turno}"]);
+            $g = $this->grupoDe($fecha, $turno, true);
+            if ($g && $g['vacantes']->contains(fn ($v) => str_contains((string) $v->motivo, $marca))) {
+                return null;
+            }
+            $motivo = "Cobertura por policía tutor · Nº {$num} {$marca}";
+            $id = $this->insertarPlaza($fecha, $turno, $motivo, (int) $u->id, $g['limite'] ?? null, false, false, $g ? $this->inscritosActivosDe($g['vacantes']) : []);
+            if ($g) {
+                DB::table(self::TABLA)->whereIn('id', $g['vacantes']->pluck('id'))->update(['sin_limite_plazas' => false, 'cubierto_manual' => false, 'prioridad_snapshot' => null]);
+            }
+
+            return [$id, $g ? $g['vacantes']->count() + 1 : 1, $motivo];
+        });
+        if (! $r) {
+            return null;
+        }
+        $this->anunciar($fecha, $turno, $r[1], $r[2], null, false, $r[0], (int) $u->id);
+
+        return $r[0];
+    }
 }

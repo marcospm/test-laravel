@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PerfilController;
+use App\Http\Controllers\PoliciaAdminController;
 use App\Http\Controllers\EspecialidadController;
 use App\Http\Controllers\HojaHorasExtraController;
 use App\Http\Controllers\PrioridadController;
@@ -136,6 +137,21 @@ Route::middleware('auth')->group(function () {
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
         Route::post('/{id}/procesar', 'procesar')->whereNumber('id')->name('procesar');
     });
+
+    // Administración de policías (solo admin) e impersonación
+    Route::prefix('policias')->name('policias.')->middleware('rol:admin')->controller(PoliciaAdminController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/nuevo', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{id}', 'edit')->whereNumber('id')->name('edit');
+        Route::post('/{id}', 'update')->whereNumber('id')->name('update');
+        Route::post('/{id}/eliminar', 'destroy')->whereNumber('id')->name('destroy');
+        Route::post('/{id}/acceso', 'acceso')->whereNumber('id')->middleware('throttle:10,1')->name('acceso');
+        Route::post('/{id}/impersonar', 'impersonar')->whereNumber('id')->name('impersonar');
+        Route::post('/{id}/tutor', 'tutorCrear')->whereNumber('id')->name('tutorCrear');
+        Route::post('/{id}/tutor/{periodo}/quitar', 'tutorQuitar')->whereNumber(['id', 'periodo'])->name('tutorQuitar');
+    });
+    Route::post('/impersonacion/salir', [PoliciaAdminController::class, 'dejarImpersonar'])->name('impersonacion.salir');
 
     Route::get('/modulo/{modulo}', [DashboardController::class, 'pendiente'])->name('modulo.pendiente');
 
