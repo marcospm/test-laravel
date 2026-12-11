@@ -17,7 +17,7 @@
     @auth
         <nav class="navbar">
             <div class="navbar-top">
-                <a href="{{ route('cuadrante') }}" class="navbar-brand">
+                <a href="{{ route('dashboard') }}" class="navbar-brand">
                     <img src="{{ asset('images/logo-policia-sa-pobla.png') }}" alt="Escudo Policía Local de Sa Pobla" class="app-logo app-logo-sm" width="36" height="36">
                     <span class="navbar-brand-text">Policía Local · Sa Pobla</span>
                 </a>
@@ -27,12 +27,12 @@
                     @elseif (auth()->user()->isSupervisor())
                         <span class="nav-rol-badge nav-rol-badge-oficial">Supervisor</span>
                     @endif
-                    <span class="nav-user">{{ auth()->user()->etiqueta() }}</span>
+                    <a href="{{ route('perfil') }}" class="nav-user nav-user-link" title="Mi perfil">{{ auth()->user()->etiqueta() }}</a>
                 </div>
             </div>
             <div class="navbar-nav navbar-nav-minimal">
-                <a href="{{ route('cuadrante') }}" class="nav-link nav-link-main">Cuadrante</a>
-                <a href="{{ route('cuadrante', ['mine' => 1]) }}" class="nav-link nav-link-main">Mi cuadrante</a>
+                <a href="{{ route('dashboard') }}" class="nav-link nav-link-main">Inicio</a>
+                <a href="{{ route('perfil') }}" class="nav-link nav-link-main" title="Mi perfil">Perfil</a>
                 <form method="POST" action="{{ route('logout') }}" style="display:inline">
                     @csrf
                     <button type="submit" class="nav-link nav-link-logout">
@@ -44,6 +44,14 @@
         </nav>
     @endauth
     <main id="app">
+        @auth
+            @if (session('status'))
+                <div class="container"><div class="alert alert-success" role="status">{{ session('status') }}</div></div>
+            @endif
+            @if ($errors->any())
+                <div class="container"><div class="alert alert-danger" role="alert">{{ $errors->first() }}</div></div>
+            @endif
+        @endauth
         @yield('content')
     </main>
 </div>

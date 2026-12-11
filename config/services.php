@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // Bot de avisos. El token va solo en variables de entorno, nunca en el código.
+    'telegram' => [
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+        'bot_username' => env('TELEGRAM_BOT_USERNAME', 'plsapobla_bot'),
+        'chat_id' => env('TELEGRAM_CHAT_ID'),
+    ],
+
 ];

@@ -11,7 +11,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Una lectura de cuadrante_app_state por petición.
+        $this->app->scoped(\App\Support\AppState::class);
     }
 
     /**

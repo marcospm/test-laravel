@@ -49,7 +49,7 @@ class LoginController extends Controller
         Auth::login($policia);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('cuadrante'));
+        return redirect()->intended(route('dashboard'));
     }
 
     public function logout(Request $request)
