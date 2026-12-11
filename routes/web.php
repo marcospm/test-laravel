@@ -8,7 +8,9 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PerfilController;
+use App\Http\Controllers\EspecialidadController;
 use App\Http\Controllers\PrioridadController;
+use App\Http\Controllers\TurnoEspecificoController;
 use App\Http\Controllers\ProlongacionController;
 use App\Http\Controllers\TurnoExtraController;
 use App\Http\Controllers\VacacionesController;
@@ -98,6 +100,29 @@ Route::middleware('auth')->group(function () {
     });
     Route::get('/prioridad', [PrioridadController::class, 'index'])->name('prioridad.index');
     Route::get('/prioridad/{id}', [PrioridadController::class, 'show'])->whereNumber('id')->name('prioridad.show');
+
+    // Turnos específicos (horas de especialidad) y especialidades (admin)
+    Route::prefix('turnos-especificos')->name('turnos-especificos.')->controller(TurnoEspecificoController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/nuevo', 'create')->name('create');
+        Route::get('/asignar', 'asignarForm')->name('asignarForm');
+        Route::post('/', 'store')->name('store');
+        Route::post('/asignar', 'asignar')->name('asignar');
+        Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+        Route::get('/{id}/editar', 'edit')->whereNumber('id')->name('edit');
+        Route::post('/{id}/editar', 'update')->whereNumber('id')->name('update');
+        foreach (['aprobar', 'rechazar', 'cancelar'] as $accion) {
+            Route::post("/{id}/{$accion}", $accion)->whereNumber('id')->name($accion);
+        }
+    });
+    Route::prefix('especialidades')->name('especialidades.')->middleware('rol:admin')->controller(EspecialidadController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'guardar')->name('store');
+        Route::post('/{id}', 'guardar')->whereNumber('id')->name('update');
+        Route::post('/{id}/eliminar', 'eliminar')->whereNumber('id')->name('destroy');
+        Route::post('/{id}/asignar', 'asignar')->whereNumber('id')->name('asignar');
+        Route::post('/{id}/quitar/{pid}', 'quitar')->whereNumber(['id', 'pid'])->name('quitar');
+    });
 
     Route::get('/modulo/{modulo}', [DashboardController::class, 'pendiente'])->name('modulo.pendiente');
 

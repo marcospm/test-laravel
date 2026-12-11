@@ -62,6 +62,16 @@ class Reglas
         return ['creadoresIds' => $ids($r['creadoresIds'] ?? []), 'asignadoresIds' => $ids($r['asignadoresIds'] ?? [])];
     }
 
+    public function turnoEspecifico(): array
+    {
+        $r = (array) ($this->state->rules()['turnoEspecifico'] ?? []);
+
+        return [
+            'maxHorasPlazoSolicitud' => self::nonNegInt($r['maxHorasPlazoSolicitud'] ?? null, 6),
+            'asignadoresIds' => array_values(array_filter(array_map('intval', (array) ($r['asignadoresIds'] ?? [])), fn ($n) => $n > 0)),
+        ];
+    }
+
     public function prolongacion(): array
     {
         $r = (array) ($this->state->rules()['prolongacion'] ?? []);
