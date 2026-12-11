@@ -35,7 +35,7 @@ class NotificacionController extends Controller
         if (preg_match('#^/turnos-extra/(\d+)$#', $h, $m)) {
             $h = "/turnos-extra/local-{$m[1]}";
         }
-        $validas = '#^/(ap|bajas|compensacion|vacaciones|cambios|prolongacion|turnos-especificos|turnos-extra|hojas-horas-extra|cuadrante|perfil|prioridad|notificaciones|sugerencias|policias|configuraciones|inicio)(/[\w-]+)*$#';
+        $validas = '#^/(ap|bajas|compensacion|vacaciones|cambios|prolongacion|turnos-especificos|turnos-extra|hojas-horas-extra|cuadrante|perfil|prioridad|notificaciones|sugerencias|vestuario|armamento|policias|configuraciones|inicio)(/[\w-]+)*$#';
 
         return preg_match($validas, $h) ? url($h) : route('dashboard');
     }

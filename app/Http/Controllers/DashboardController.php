@@ -28,6 +28,8 @@ class DashboardController extends Controller
         'auditoria' => ['auditoria', []],
         'notificaciones' => ['notificaciones', []],
         'sugerencias' => ['sugerencias.index', []],
+        'vestuario' => ['material.index', ['tipo' => 'vestuario']],
+        'armamento' => ['material.index', ['tipo' => 'armamento']],
         'configuracionWeb' => ['web.edit', []],
         'prioridadExtra' => ['prioridad.index', []],
         'historialCambios' => ['cambios.historial', []],
