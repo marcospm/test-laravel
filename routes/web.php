@@ -203,6 +203,14 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/eliminar', 'destroy')->whereNumber('id')->name('destroy');
     });
 
+    // Reportes (mismo alcance para todo el plantel)
+    Route::prefix('reportes')->name('reportes.')->controller(\App\Http\Controllers\ReporteController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/balance-servicios', 'balance')->name('balance');
+        Route::get('/fin-de-semana', fn () => redirect()->route('informes-fds.index'));
+        Route::get('/{tipo}', 'ver')->where('tipo', 'turnos-extra|prolongacion|turnos-especificos|policia-tutor')->name('ver');
+    });
+
     // Administración de policías (solo admin) e impersonación
     Route::prefix('policias')->name('policias.')->middleware('rol:admin')->controller(PoliciaAdminController::class)->group(function () {
         Route::get('/', 'index')->name('index');

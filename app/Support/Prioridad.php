@@ -83,8 +83,12 @@ class Prioridad
      */
     public static function stats(int $anio): array
     {
-        $ini = "{$anio}-01-01";
-        $fin = "{$anio}-12-31";
+        return self::statsEntre("{$anio}-01-01", "{$anio}-12-31");
+    }
+
+    /** Igual que stats() pero para cualquier periodo (balance de servicios por mes). */
+    public static function statsEntre(string $ini, string $fin): array
+    {
         $out = [];
         $sumar = function (int $pid, string $k, float $h) use (&$out) {
             $out[$pid] ??= ['extra' => 0.0, 'mun' => 0.0, 'prol' => 0.0, 'prolSin' => 0.0, 'esp' => 0.0, 'espSin' => 0.0, 'total' => 0.0];
