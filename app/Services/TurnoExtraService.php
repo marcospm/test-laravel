@@ -920,4 +920,108 @@ class TurnoExtraService
             $this->avisos->telegram($p, "🔄 Intercambio de turno extra (Art. 13)\nSe ha intercambiado tu servicio extraordinario.\n• Antes: {$antes}\n• Ahora: {$desp}\n➡️ Cuadrante → Turnos extra", 'turnos-extra');
         }
     }
+
+    // ---------------------------------------------------------------- cobertura de vacaciones
+
+    private static function cubreA(object $v, object $agente): bool
+    {
+        $partes = array_map(fn ($x) => trim($x), preg_split('/[,·]/u', (string) $v->motivo));
+        if (in_array('id '.$agente->id, array_map('mb_strtolower', $partes), true)) {
+            return true;
+        }
+        if (preg_match('/(?:^|[·,])\s*id\s+\d+/iu', (string) $v->motivo)) {
+            return false;
+        }
+        foreach ($partes as $p) {
+            if (trim(preg_replace(['/cobertura por vacaciones/iu', '/^nº\s*/iu'], '', trim($p))) === (string) $agente->numero) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function esCoberturaVacaciones(object $v): bool
+    {
+        if (self::bool($v->cubierto_manual) && $v->policia_asignado_id === null) {
+            return false;
+        }
+
+        return $v->solicitud_vacaciones_id !== null || str_starts_with((string) $v->motivo, 'Cobertura por vacaciones');
+    }
+
+    /** Un turno sugerido por cada servicio de vacaciones aprobado en el periodo (no crea nada). */
+    public function sugerenciasVacaciones(string $ini, string $fin): array
+    {
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $ini) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fin)) {
+            throw new ErrorNegocio('Indica la fecha de inicio y la de fin.');
+        }
+        if ($fin < $ini) {
+            throw new ErrorNegocio('La fecha fin no puede ser anterior al inicio.');
+        }
+        if ((new DateTimeImmutable($fin))->diff(new DateTimeImmutable($ini))->days > 365) {
+            throw new ErrorNegocio('El periodo no puede superar 366 días. Hazlo por tramos.');
+        }
+        $dias = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')->join('policias as p', 'p.id', '=', 'c.policia_id')
+            ->where('d.tipo', 'vacaciones')->whereBetween('d.fecha', [$ini, $fin])->whereIn('d.turno', ['dia', 'noche'])
+            ->where(fn ($q) => $q->whereNull('p.eliminado')->orWhere('p.eliminado', false))
+            ->get(['d.fecha', 'd.turno', 'p.id', 'p.numero_interno']);
+        $vac = DB::table(self::TABLA)->whereBetween('fecha', [$ini, $fin])->get()->filter(fn ($v) => self::esCoberturaVacaciones($v))
+            ->groupBy(fn ($v) => substr($v->fecha, 0, 10).'|'.CuadranteMensual::normalizar($v->turno));
+        $out = [];
+        $sinId = 0;
+        foreach ($dias->groupBy(fn ($d) => substr($d->fecha, 0, 10).'|'.$d->turno)->sortKeys() as $k => $filas) {
+            [$f, $t] = explode('|', $k);
+            $agentes = $filas->unique('id')->map(fn ($d) => (object) ['id' => (int) $d->id, 'numero' => (string) ($d->numero_interno ?: $d->id)])
+                ->sortBy(fn ($a) => str_pad($a->numero, 10, '0', STR_PAD_LEFT))->values();
+            $usadas = [];
+            foreach ($vac[$k] ?? [] as $v) {
+                $a = $agentes->first(fn ($a) => self::cubreA($v, $a));
+                $a ? $usadas[$a->id] = true : $sinId++;
+            }
+            foreach ($agentes as $a) {
+                $out[] = ['fecha' => $f, 'turno' => $t, 'agente' => $a, 'publicado' => isset($usadas[$a->id])];
+            }
+        }
+
+        return ['sugerencias' => $out, 'sinIdentificar' => $sinId];
+    }
+
+    /** Publica una plaza para cubrir a un agente de vacaciones (se suma a la convocatoria de ese día y turno si ya existe). */
+    public function publicarVacacion(Policia $u, string $fecha, string $turno, int $pid): int
+    {
+        if (! $this->puedeGestionar($u)) {
+            throw new ErrorNegocio('No tienes permiso para crear turnos extra.');
+        }
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || ! in_array($turno, ['dia', 'noche'], true)) {
+            throw new ErrorNegocio('El turno sugerido no es válido.');
+        }
+        if (Fechas::inicioTurno($fecha, $turno) <= new DateTimeImmutable('now', Fechas::tz())) {
+            throw new ErrorNegocio('Ese turno ya ha empezado.');
+        }
+        $p = Policia::find($pid);
+        $agente = (object) ['id' => $pid, 'numero' => (string) ($p?->numero_interno ?: $pid)];
+        [$id, $plazas, $motivo] = ComoUsuario::autorizado($u, function () use ($u, $fecha, $turno, $agente) {
+            DB::select('select pg_advisory_xact_lock(hashtext(?))', ["vacantes|{$fecha}|{$turno}"]);
+            $tiene = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
+                ->where('c.policia_id', $agente->id)->where('d.fecha', $fecha)->where('d.tipo', 'vacaciones')->where('d.turno', $turno)->exists();
+            if (! $tiene) {
+                throw new ErrorNegocio("El Nº {$agente->numero} no tiene vacaciones aprobadas de ".CuadranteMensual::labelTurno($turno).' el '.Fechas::corta($fecha).'.');
+            }
+            $g = $this->grupoDe($fecha, $turno, true);
+            if ($g && $g['vacantes']->contains(fn ($v) => self::esCoberturaVacaciones($v) && self::cubreA($v, $agente))) {
+                throw new ErrorNegocio("El turno extra del Nº {$agente->numero} el ".Fechas::corta($fecha).' ya está publicado.');
+            }
+            $motivo = "Cobertura por vacaciones · Nº {$agente->numero} · id {$agente->id}";
+            $id = $this->insertarPlaza($fecha, $turno, $motivo, (int) $u->id, $g['limite'] ?? null, false, false, $g ? $this->inscritosActivosDe($g['vacantes']) : []);
+            if ($g) { // la convocatoria vuelve a estar abierta con una plaza más
+                DB::table(self::TABLA)->whereIn('id', $g['vacantes']->pluck('id'))->update(['sin_limite_plazas' => false, 'cubierto_manual' => false, 'prioridad_snapshot' => null]);
+            }
+
+            return [$id, $g ? $g['vacantes']->count() + 1 : 1, $motivo];
+        });
+        $this->anunciar($fecha, $turno, $plazas, $motivo, null, false, $id, (int) $u->id);
+
+        return $id;
+    }
 }

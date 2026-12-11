@@ -15,7 +15,7 @@
             <p class="text-muted" style="margin:0.35rem 0 0">Apúntate a los que puedas cubrir. Se asigna por prioridad entre los apuntados (menos horas en el año, después antigüedad).</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
-            @if ($puedeCrear)<a href="{{ route('turnos-extra.create') }}" class="btn btn-primary">Nuevo turno extra</a>@endif
+            @if ($puedeCrear)<a href="{{ route('turnos-extra.create') }}" class="btn btn-primary">Nuevo turno extra</a><a href="{{ route('turnos-extra.vacaciones') }}" class="btn btn-secondary">Cubrir vacaciones</a>@endif
             <a href="{{ route('prioridad.index') }}" class="btn btn-secondary">Prioridad</a>
             <a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas</a>
             <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>

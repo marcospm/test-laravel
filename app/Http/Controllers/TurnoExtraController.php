@@ -310,4 +310,34 @@ class TurnoExtraController extends Controller
 
         return $inscripcionId;
     }
+
+    /** Sugerencias de turnos extra para cubrir vacaciones aprobadas. */
+    public function vacaciones(Request $request)
+    {
+        if (! $this->local->puedeGestionar($request->user())) {
+            return redirect()->route('turnos-extra.index')->withErrors(['permiso' => 'No tienes permiso para crear turnos extra.']);
+        }
+        $desde = (string) $request->query('desde', Fechas::hoy());
+        $hasta = (string) $request->query('hasta', date('Y-m-d', strtotime(Fechas::hoy().' +30 days')));
+        try {
+            $r = $this->local->sugerenciasVacaciones($desde, $hasta);
+        } catch (ErrorNegocio $e) {
+            $r = ['sugerencias' => [], 'sinIdentificar' => 0, 'error' => $e->getMessage()];
+        }
+
+        return view('turnos-extra.vacaciones', $r + ['desde' => $desde, 'hasta' => $hasta, 'hoy' => Fechas::hoy()]);
+    }
+
+    public function publicarVacacion(Request $request)
+    {
+        $d = $request->validate(['fecha' => ['required', 'date_format:Y-m-d'], 'turno' => ['required', 'in:dia,noche'], 'policia_id' => ['required', 'integer']]);
+        $volver = redirect()->route('turnos-extra.vacaciones', $request->only('desde', 'hasta'));
+        try {
+            $this->local->publicarVacacion($request->user(), $d['fecha'], $d['turno'], (int) $d['policia_id']);
+        } catch (ErrorNegocio $e) {
+            return $volver->withErrors(['vac' => $e->getMessage()]);
+        }
+
+        return $volver->with('status', 'Turno extra publicado el '.Fechas::corta($d['fecha']).' ('.CuadranteMensual::labelTurno($d['turno']).').');
+    }
 }
