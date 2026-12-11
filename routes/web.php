@@ -190,6 +190,19 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/eliminar', 'destroy')->whereNumber('id')->name('destroy');
     });
 
+    // Informes de fin de semana (comunicado de intervenciones vie–dom)
+    Route::prefix('informes-fin-de-semana')->name('informes-fds.')->controller(\App\Http\Controllers\InformeFdsController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/nuevo', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{id}', 'edit')->whereNumber('id')->name('edit');
+        Route::post('/{id}', 'update')->whereNumber('id')->name('update');
+        Route::post('/{id}/importar', 'importar')->whereNumber('id')->name('importar');
+        Route::get('/{id}/word', 'word')->whereNumber('id')->name('word');
+        Route::post('/{id}/telegram', 'telegram')->whereNumber('id')->name('telegram');
+        Route::post('/{id}/eliminar', 'destroy')->whereNumber('id')->name('destroy');
+    });
+
     // Administración de policías (solo admin) e impersonación
     Route::prefix('policias')->name('policias.')->middleware('rol:admin')->controller(PoliciaAdminController::class)->group(function () {
         Route::get('/', 'index')->name('index');

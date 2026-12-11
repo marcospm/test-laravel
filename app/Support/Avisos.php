@@ -143,6 +143,38 @@ class Avisos
         }
     }
 
+    /** Envía un archivo (p. ej. el PDF de un informe). Respeta el interruptor y el modo prueba igual que enviar(). */
+    public function enviarDocumento(string $chat, string $ruta, string $nombre, string $pie = ''): bool
+    {
+        $tg = $this->reglas->telegram();
+        $token = config('services.telegram.bot_token');
+        if (! $tg['enabled'] || ! $token) {
+            return false;
+        }
+        if ($tg['redirectAll']) {
+            if (! $tg['redirectChatId']) {
+                return false;
+            }
+            if ($tg['redirectChatId'] !== $chat) {
+                $pie = "🧪 Modo prueba · destino real: {$chat}\n".$pie;
+                $chat = $tg['redirectChatId'];
+            }
+        }
+        try {
+            $res = Http::timeout(20)->attach('document', file_get_contents($ruta), $nombre)
+                ->post("https://api.telegram.org/bot{$token}/sendDocument", ['chat_id' => $chat, 'caption' => mb_substr($pie, 0, 1000)]);
+            if (! $res->successful()) {
+                Log::warning('Telegram rechazó el documento', ['chat' => $chat, 'respuesta' => $res->json('description')]);
+            }
+
+            return $res->successful();
+        } catch (Throwable $e) {
+            Log::warning('No se pudo enviar el documento a Telegram', ['error' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
     public function enviar(string $chat, string $texto, ?array $teclado = null): bool
     {
         $tg = $this->reglas->telegram();

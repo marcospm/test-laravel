@@ -3377,3 +3377,9 @@ a.nav-user-link:focus {
 .fase-preview-dia.es-noche { background: var(--cuad-noche-bg); color: var(--cuad-noche-text); }
 .fase-muestra .es-libre,
 .fase-preview-dia.es-libre { background: var(--cuad-libre-bg); color: var(--cuad-libre-text); }
+
+/* Informe FDS en móvil: que la vista previa A4 no ensanche la página (se desplaza dentro de su marco). */
+.fds-layout > * { min-width: 0; }
+@media (max-width: 640px) {
+  .fds-preview-wrap { padding: 0.5rem; max-height: none; }
+}

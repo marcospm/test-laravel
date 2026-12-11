@@ -22,6 +22,7 @@ class DashboardController extends Controller
         'turnosEspecificos' => ['turnos-especificos.index', []],
         'hojasHorasExtra' => ['hojas.index', []],
         'hojasServicio' => ['hojas-servicio.index', []],
+        'informeFinDeSemana' => ['informes-fds.index', []],
         'especialidades' => ['especialidades.index', []],
         'policias' => ['policias.index', []],
         'cuadrantes' => ['cuadrantes.admin', []],
