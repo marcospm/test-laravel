@@ -17,17 +17,19 @@ class TurnoEspecificoController extends Controller
     public function index(Request $request)
     {
         $u = $request->user();
-        $q = ['estado' => (string) $request->query('estado', 'all'), 'desde' => (string) $request->query('desde', ''), 'hasta' => (string) $request->query('hasta', ''), 'texto' => trim((string) $request->query('texto', ''))];
+        $q = ['estado' => (string) $request->query('estado', 'all'), 'desde' => (string) $request->query('desde', ''), 'hasta' => (string) $request->query('hasta', ''), 'texto' => trim((string) $request->query('texto', '')),
+            'agente' => (string) $request->query('agente', (string) $u->id)];
         $f = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v);
         $lista = DB::table(TurnoEspecificoService::TABLA.' as s')->leftJoin('policias as p', 'p.id', '=', 's.solicitante_id')->leftJoin('app_especialidades as e', 'e.id', '=', 's.especialidad_id')
             ->select('s.*', 'p.numero_interno', 'e.nombre as esp_nombre')
             ->when($q['estado'] !== 'all' && isset(Ausencias::ESTADOS[$q['estado']]), fn ($w) => $w->where('s.estado', $q['estado']))
+            ->when(is_numeric($q['agente']), fn ($w) => $w->where('s.solicitante_id', (int) $q['agente']))
             ->when($f($q['desde']), fn ($w) => $w->where('s.fecha', '>=', $q['desde']))
             ->when($f($q['hasta']), fn ($w) => $w->where('s.fecha', '<=', $q['hasta']))
             ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('p.numero_interno', 'ilike', '%'.$q['texto'].'%')->orWhere('e.nombre', 'ilike', '%'.$q['texto'].'%')->orWhere('s.motivo', 'ilike', '%'.$q['texto'].'%')))
             ->orderByDesc('s.id')->paginate(10)->withQueryString();
 
-        return view('turnos-especificos.index', ['lista' => $lista, 'q' => $q, 'puedeAsignar' => $this->svc->puedeAsignar($u), 'puedeReportar' => $this->esp->dePolicia((int) $u->id)->isNotEmpty()]);
+        return view('turnos-especificos.index', ['lista' => $lista, 'q' => $q, 'agentesFiltro' => ProlongacionController::agentesFiltro(), 'puedeAdminEsp' => $u->isAdmin(), 'puedeAsignar' => $this->svc->puedeAsignar($u), 'puedeReportar' => $this->esp->dePolicia((int) $u->id)->isNotEmpty()]);
     }
 
     private function agentes(Policia $u)

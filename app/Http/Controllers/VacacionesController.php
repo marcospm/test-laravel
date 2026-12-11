@@ -36,7 +36,7 @@ class VacacionesController extends AusenciaController
     {
         $anio = (int) substr(Fechas::hoy(), 0, 4);
 
-        return "Días de vacaciones que te quedan este año: <strong>{$this->vac->diasRestantes($user, $anio)}</strong> de {$this->vac->maxDiasAnuales($user, $anio)}";
+        return "Cuota anual: te quedan <strong>{$this->vac->diasRestantes($user, $anio)}</strong> de {$this->vac->maxDiasAnuales($user, $anio)} días en {$anio}. Se puede pedir un solo día.";
     }
 
     protected function crear(Policia $user, array $data): object

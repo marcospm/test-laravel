@@ -37,6 +37,7 @@ class CambioController extends Controller
             ->when($fecha($q['hasta']), fn ($w) => $w->where(fn ($w) => $w->where('s.fecha_solicitante', '<=', $q['hasta'])->orWhere('s.fecha_destinatario', '<=', $q['hasta'])))
             ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w
                 ->where('ps.numero_interno', 'ilike', '%'.$q['texto'].'%')->orWhere('pd.numero_interno', 'ilike', '%'.$q['texto'].'%')
+                ->orWhere('ps.nombre', 'ilike', '%'.$q['texto'].'%')->orWhere('pd.nombre', 'ilike', '%'.$q['texto'].'%')->orWhereRaw('s.id::text = ?', [$q['texto']])
                 ->orWhere('s.motivo', 'ilike', '%'.$q['texto'].'%')));
 
         return [$u, $q, $query];
@@ -61,7 +62,7 @@ class CambioController extends Controller
             ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
 
         return view('cambios.index', ['lista' => $query->orderByDesc('s.id')->paginate(20)->withQueryString(),
-            'pendientes' => collect(), 'q' => $q, 'historial' => true, 'agentes' => $agentes]);
+            'pendientes' => collect(), 'q' => $q, 'historial' => true, 'agentes' => $agentes, 'total' => DB::table(CambioTurnoService::TABLA)->count()]);
     }
 
     public function create(Request $request)

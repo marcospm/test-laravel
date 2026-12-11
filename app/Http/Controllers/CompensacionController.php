@@ -32,9 +32,10 @@ class CompensacionController extends AusenciaController
 
     protected function resumen(Policia $user): ?string
     {
-        $s = $this->comp->saldo($user, (int) substr(Fechas::hoy(), 0, 4));
+        $anio = (int) substr(Fechas::hoy(), 0, 4);
+        $s = $this->comp->saldo($user, $anio);
 
-        return "Días de compensación este año: <strong>{$s['restantes']}</strong> restantes de {$s['total']} ({$s['usados']} usados)";
+        return "Saldo {$anio}: <strong>{$s['restantes']}</strong> de {$s['total']}.";
     }
 
     protected function crear(Policia $user, array $data): object

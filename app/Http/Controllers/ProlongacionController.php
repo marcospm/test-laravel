@@ -23,17 +23,26 @@ class ProlongacionController extends Controller
             'desde' => (string) $request->query('desde', ''),
             'hasta' => (string) $request->query('hasta', ''),
             'texto' => trim((string) $request->query('texto', '')),
+            'agente' => (string) $request->query('agente', (string) $request->user()->id),
         ];
         $f = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v);
         $lista = DB::table(ProlongacionService::TABLA.' as s')->leftJoin('policias as p', 'p.id', '=', 's.solicitante_id')
             ->select('s.*', 'p.numero_interno')
             ->when($q['estado'] !== 'all' && isset(Ausencias::ESTADOS[$q['estado']]), fn ($w) => $w->where('s.estado', $q['estado']))
+            ->when(is_numeric($q['agente']), fn ($w) => $w->where('s.solicitante_id', (int) $q['agente']))
             ->when($f($q['desde']), fn ($w) => $w->where('s.fecha', '>=', $q['desde']))
             ->when($f($q['hasta']), fn ($w) => $w->where('s.fecha', '<=', $q['hasta']))
             ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('p.numero_interno', 'ilike', '%'.$q['texto'].'%')->orWhere('s.motivo', 'ilike', '%'.$q['texto'].'%')))
             ->orderByDesc('s.id')->paginate(10)->withQueryString();
 
-        return view('prolongacion.index', ['lista' => $lista, 'q' => $q, 'puedeAsignar' => $this->pro->puedeAsignar($request->user())]);
+        return view('prolongacion.index', ['lista' => $lista, 'q' => $q, 'agentesFiltro' => self::agentesFiltro(), 'puedeAsignar' => $this->pro->puedeAsignar($request->user())]);
+    }
+
+    /** Agentes activos para el filtro «Agente» (como listAgentesActivos). */
+    public static function agentesFiltro()
+    {
+        return Policia::query()->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->where(fn ($w) => $w->whereNull('activo')->orWhere('activo', true))
+            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
     }
 
     private function agentesAsignables(Policia $u)
