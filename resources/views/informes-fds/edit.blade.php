@@ -102,9 +102,9 @@
                     <div class="card-body">
                         <p style="margin-top:0">Confirma a quién enviar el PDF del informe.</p>
                         <label class="d-flex gap-2" style="align-items:center"><input type="checkbox" name="grupo" value="1" checked> Grupo de la plantilla</label>
-                        <details class="mt-2"><summary>Agentes concretos</summary>
+                        <details class="mt-2" @if ($destTg) open @endif><summary>Agentes concretos{{ $destTg ? " (marcados los destinatarios de Configuraciones)" : "" }}</summary>
                             <div class="fds-agentes-chips mt-2">
-                                @foreach ($plantel as $p)<label class="d-flex gap-1" style="align-items:center;margin-right:.6rem"><input type="checkbox" name="policias[]" value="{{ $p->id }}"> {{ $p->numero_interno ?: $p->username }}</label>@endforeach
+                                @foreach ($plantel as $p)<label class="d-flex gap-1" style="align-items:center;margin-right:.6rem"><input type="checkbox" name="policias[]" value="{{ $p->id }}" @checked(in_array((int) $p->id, $destTg, true))> {{ $p->numero_interno ?: $p->username }}</label>@endforeach
                             </div>
                         </details>
                         <input type="file" name="pdf" id="fds-tg-pdf" hidden>

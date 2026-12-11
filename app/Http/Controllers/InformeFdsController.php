@@ -60,7 +60,7 @@ class InformeFdsController extends Controller
 
         return view('informes-fds.edit', ['i' => $i, 'doc' => S::documento($i), 'turnos' => S::normalizar($i->turnos), 'rango' => S::rango(substr($i->fecha_viernes, 0, 10)),
             'plantel' => $this->plantel(), 'L' => S::I18N[$i->idioma === 'es' ? 'es' : 'ca'], 'puedeEliminar' => $this->svc->puedeEliminar($i, $request->user()),
-            'telegram' => $tg['enabled'] && config('services.telegram.bot_token'), 'nums' => Policia::pluck('numero_interno', 'id')]);
+            'telegram' => $tg['enabled'] && config('services.telegram.bot_token'), 'destTg' => array_map('intval', (array) (app(\App\Support\AppState::class)->rules()['informeFinDeSemana']['destinatariosTelegramIds'] ?? [])), 'nums' => Policia::pluck('numero_interno', 'id')]);
     }
 
     public function update(Request $request, int $id)
