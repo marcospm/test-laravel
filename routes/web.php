@@ -5,6 +5,7 @@ use App\Http\Controllers\BajaController;
 use App\Http\Controllers\CambioController;
 use App\Http\Controllers\CompensacionController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\ConfiguracionController;
 use App\Http\Controllers\CuadranteAdminController;
 use App\Http\Controllers\CuadranteController;
@@ -168,6 +169,7 @@ Route::middleware('auth')->group(function () {
     // Configuraciones (solo admin)
     Route::middleware('rol:admin')->group(function () {
         Route::get('/configuraciones', [ConfiguracionController::class, 'index'])->name('configuraciones');
+        Route::get('/auditoria', [AuditoriaController::class, 'index'])->name('auditoria');
         Route::post('/configuraciones', [ConfiguracionController::class, 'guardar'])->name('configuraciones.guardar');
         Route::post('/configuraciones/probar-telegram', [ConfiguracionController::class, 'probarTelegram'])->middleware('throttle:5,1')->name('configuraciones.probarTelegram');
     });
