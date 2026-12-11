@@ -169,6 +169,38 @@ class Prioridad
     }
 
     /**
+     * Por qué $este va detrás de $delante (o por qué va primero, si $delante es null).
+     * Misma regla que comparar(): horas, antigüedad, prácticas y número.
+     */
+    public static function motivoFrenteA(?object $delante, object $este, array $stats, int $anio): string
+    {
+        $st = $stats[(int) $este->id] ?? self::vacio();
+        $h = self::formatoHoras((float) ($st['total'] ?? 0));
+        if (! $delante) {
+            return "Va primero: {$h} h de cobertura en {$anio}, las menos entre los que se pueden asignar.";
+        }
+        $sd = $stats[(int) $delante->id] ?? self::vacio();
+        $hd = self::formatoHoras((float) ($sd['total'] ?? 0));
+        $num = $delante->numero_interno ?: $delante->id;
+        if (($st['total'] ?? 0) != ($sd['total'] ?? 0)) {
+            return "Detrás de Nº {$num} porque tiene más horas ({$h} h frente a {$hd} h).";
+        }
+        $fa = self::fechaAnt($este);
+        $fb = self::fechaAnt($delante);
+        if ($fa !== $fb) {
+            $ea = $fa ? Fechas::corta($fa) : 'sin fecha';
+            $eb = $fb ? Fechas::corta($fb) : 'sin fecha';
+
+            return "Empata en horas con Nº {$num} ({$h} h) y va detrás por antigüedad ({$ea} frente a {$eb}).";
+        }
+        if ((bool) ($este->en_practicas ?? false) !== (bool) ($delante->en_practicas ?? false)) {
+            return "Empata en horas y antigüedad con Nº {$num}; va detrás porque está en prácticas.";
+        }
+
+        return "Empata en horas, antigüedad y prácticas con Nº {$num}; va detrás por el número de agente.";
+    }
+
+    /**
      * Ranking congelado al cubrir (mismo formato JSON que la app anterior).
      *
      * @param  array<int, array{policia: object, ok: bool, motivo: ?string, estado: string}>  $participantes

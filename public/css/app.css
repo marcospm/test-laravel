@@ -2168,6 +2168,42 @@ a.notif-row:hover {
     margin-bottom: 0.5rem;
 }
 
+.extra-prioridad-ayuda {
+    margin: 0.35rem 0 0.75rem;
+}
+
+.extra-prioridad-resumen {
+    margin: 0 0 0.85rem;
+    padding: 0.65rem 0.8rem;
+    border-radius: 8px;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+    line-height: 1.45;
+}
+
+.extra-prioridad-detalle {
+    font-size: 0.82rem;
+    line-height: 1.35;
+    margin-top: 0.15rem;
+}
+
+.extra-prioridad-no-cuenta {
+    color: #92400e;
+    font-size: 0.8rem;
+    margin-top: 0.2rem;
+}
+
+tr.extra-prioridad-primero > td {
+    background: #f0fdf4;
+}
+
+.extra-prioridad-resumen-historico {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #334155;
+}
+
 .turnos-extra-h2 {
     font-size: 1.1rem;
     margin: 0 0 1rem;

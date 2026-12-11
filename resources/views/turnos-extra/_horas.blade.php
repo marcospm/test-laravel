@@ -1,5 +1,3 @@
-@php
-    $f = fn ($h) => \App\Support\Prioridad::formatoHoras($h);
-    $det = 'extra '.$f($st['extra']).' · mun '.$f($st['mun']).($st['prol'] ? ' · prol '.$f($st['prol']) : '').($st['esp'] ? ' · esp '.$f($st['esp']) : '');
-@endphp
-{{ $f($st['total']) }} h <small class="text-muted">({{ $det }})</small>
+@php $f = fn ($h) => \App\Support\Prioridad::formatoHoras($h); @endphp
+<strong>{{ $f($st['total']) }} h</strong>
+<div class="extra-prioridad-detalle">extra {{ $f($st['extra']) }} h · otro mun. {{ $f($st['mun']) }} h · prol. {{ $f($st['prol']) }} h · esp. {{ $f($st['esp']) }} h</div>

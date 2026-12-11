@@ -67,17 +67,45 @@
     </div></div>
 
     {{-- Apuntados por orden de prioridad --}}
+    @php
+        $anioP = (int) substr($g['fecha'], 0, 4);
+        $elegibles = $candidatos->where('ok', true)->values();
+        $fmt = fn ($h) => \App\Support\Prioridad::formatoHoras($h);
+    @endphp
     <div class="card mb-4"><div class="card-body">
         <h2 style="font-size:1.05rem;margin:0 0 0.5rem">Apuntados (orden de prioridad)</h2>
+        @if ($puedeAsignar && $item['estado'] === 'abierto')
+            <p class="form-help extra-prioridad-ayuda">Prioridad: menos <strong>horas</strong> de cobertura en <strong>{{ $anioP }}</strong> (extra, otro municipio, prolongaciones y específicos que cuentan). Si empatan, más antigüedad. Si horas y antigüedad siguen empatadas, quien no está en prácticas.</p>
+            @if ($primero)
+                <p class="extra-prioridad-resumen">Ahora le correspondería a Nº {{ $primero->policia->numero_interno }}{{ $primero->policia->nombre ? ' · '.$primero->policia->nombre : '' }}
+                    con <strong>{{ $fmt($primero->stats['total']) }} h</strong> en {{ $anioP }}
+                    (extra {{ $fmt($primero->stats['extra']) }} · otro mun. {{ $fmt($primero->stats['mun']) }} · prol. {{ $fmt($primero->stats['prol']) }} · esp. {{ $fmt($primero->stats['esp']) }};
+                    antigüedad {{ $primero->policia->fecha_antiguedad ? \App\Support\Fechas::corta($primero->policia->fecha_antiguedad) : '—' }}{{ $primero->policia->en_practicas ? ' · en prácticas' : '' }}).</p>
+            @endif
+        @endif
         <table class="table table-stack-mobile">
-            <thead><tr><th>#</th><th>Agente</th><th>Horas {{ substr($g['fecha'], 0, 4) }}</th><th>Antigüedad</th><th></th></tr></thead>
+            <thead><tr><th>#</th><th>Agente</th><th>Horas {{ $anioP }}</th><th>Antigüedad</th>@if ($puedeAsignar)<th>Por qué</th>@endif<th></th></tr></thead>
             <tbody>
             @forelse ($candidatos as $n => $c)
-                <tr>
+                @php
+                    $pos = $c->ok ? $elegibles->search(fn ($x) => (int) $x->policia->id === (int) $c->policia->id) : false;
+                    $delante = is_int($pos) && $pos > 0 ? $elegibles[$pos - 1]->policia : null;
+                    $esPrimero = $c->ok && $primero && (int) $primero->policia->id === (int) $c->policia->id;
+                @endphp
+                <tr @class(['extra-prioridad-primero' => $esPrimero])>
                     <td data-label="#">{{ $c->ok ? $n + 1 : '—' }}</td>
-                    <td data-label="Agente">Nº {{ $c->policia->numero_interno }} {{ $c->policia->nombre }}</td>
+                    <td data-label="Agente">@if ($puedeAsignar)<a href="{{ route('prioridad.show', ['id' => $c->policia->id, 'anio' => $anioP]) }}" title="Ver sus coberturas">Nº {{ $c->policia->numero_interno }}</a>@else Nº {{ $c->policia->numero_interno }}@endif {{ $c->policia->nombre }}</td>
                     <td data-label="Horas">@include('turnos-extra._horas', ['st' => $c->stats])</td>
                     <td data-label="Antigüedad">{{ $c->policia->fecha_antiguedad ? \App\Support\Fechas::corta($c->policia->fecha_antiguedad) : '—' }}{{ $c->policia->en_practicas ? ' · prácticas' : '' }}</td>
+                    @if ($puedeAsignar)
+                        <td data-label="Por qué">
+                            @if ($c->ok)
+                                {{ \App\Support\Prioridad::motivoFrenteA($delante, $c->policia, $elegibles->mapWithKeys(fn ($x) => [(int) $x->policia->id => $x->stats])->all(), $anioP) }}
+                            @else
+                                <div class="extra-prioridad-no-cuenta">No se puede asignar: {{ $c->motivo }}</div>
+                            @endif
+                        </td>
+                    @endif
                     <td data-label="">
                         @if (! $c->ok)
                             <span class="badge badge-secondary">No: {{ $c->motivo }}</span>
@@ -94,7 +122,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="5">Nadie apuntado todavía.</td></tr>
+                <tr><td colspan="{{ $puedeAsignar ? 6 : 5 }}">Nadie apuntado todavía.</td></tr>
             @endforelse
             </tbody>
         </table>
