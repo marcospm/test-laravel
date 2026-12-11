@@ -12,6 +12,7 @@ class DashboardController extends Controller
         'cuadrante' => ['cuadrante', []],
         'miCuadrante' => ['cuadrante', ['mine' => 1]],
         'perfil' => ['perfil', []],
+        'ap' => ['ap.index', []],
     ];
 
     public function index(Request $request, AppState $state)

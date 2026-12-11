@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Support;
+
+/**
+ * Reglas de Configuraciones (meta.rules) con los mismos valores por defecto que rulesService.js.
+ */
+class Reglas
+{
+    public function __construct(private AppState $state) {}
+
+    public function ap(): array
+    {
+        $r = (array) ($this->state->rules()['ap'] ?? []);
+
+        return [
+            'diasApDefecto' => self::nonNegInt($r['diasApDefecto'] ?? null, 5),
+            'minHorasAntelacion' => self::nonNegInt($r['minHorasAntelacion'] ?? null, 24),
+            'maxHorasAntelacion' => self::nonNegInt($r['maxHorasAntelacion'] ?? null, 24 * 30),
+            'minAgentesEnTurno' => self::nonNegInt($r['minAgentesEnTurno'] ?? null, 3),
+        ];
+    }
+
+    /** @return array{inicio:?string, fin:?string} */
+    public function santAntoni(): array
+    {
+        $sa = (array) ($this->state->rules()['santAntoni'] ?? []);
+        $f = fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}/', $v) ? substr($v, 0, 10) : null;
+
+        return ['inicio' => $f($sa['inicio'] ?? null), 'fin' => $f($sa['fin'] ?? null)];
+    }
+
+    public function telegram(): array
+    {
+        $tg = (array) ($this->state->rules()['telegram'] ?? []);
+
+        return [
+            'enabled' => is_bool($tg['enabled'] ?? null) ? $tg['enabled'] : true,
+            'redirectAll' => ($tg['redirectAll'] ?? false) === true,
+            'redirectChatId' => self::chatId($tg['redirectChatId'] ?? null),
+        ];
+    }
+
+    /** Preferencias de avisos del agente (meta.notifPrefsByUser). */
+    public function prefsAvisos(int $policiaId): array
+    {
+        $p = (array) ($this->state->meta()['notifPrefsByUser'][(string) $policiaId] ?? []);
+
+        return [
+            'appEnabled' => ($p['appEnabled'] ?? true) !== false,
+            'appByKey' => (array) ($p['appByKey'] ?? []),
+            'telegramByKey' => (array) ($p['telegramByKey'] ?? []),
+        ];
+    }
+
+    /** Copia de seguridad de chat IDs guardada en meta (la usa la app original). */
+    public function chatIdRespaldo(int $policiaId): ?string
+    {
+        return self::chatId($this->state->meta()['policiasTelegramChatIds'][(string) $policiaId] ?? null);
+    }
+
+    public function nextId(string $coleccion): int
+    {
+        return (int) ($this->state->payload()['nextIds'][$coleccion] ?? 1);
+    }
+
+    public static function chatId(mixed $v): ?string
+    {
+        $s = trim((string) $v);
+
+        return preg_match('/^(-?\d+|@[A-Za-z0-9_]{4,})$/', $s) ? $s : null;
+    }
+
+    private static function nonNegInt(mixed $v, int $def): int
+    {
+        if (is_numeric($v) && (float) $v >= 0) {
+            return (int) floor((float) $v);
+        }
+
+        return $def;
+    }
+}

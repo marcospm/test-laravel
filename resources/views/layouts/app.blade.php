@@ -11,6 +11,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
     <link rel="stylesheet" href="{{ asset('css/extra.css') }}">
+    <style>
+        /* Botón que despliega un formulario con motivo (rechazar / cancelar). */
+        details.accion-motivo > summary { list-style: none; cursor: pointer; display: inline-block; }
+        details.accion-motivo > summary::-webkit-details-marker { display: none; }
+        details.accion-motivo[open] > summary { opacity: .8; }
+    </style>
 </head>
 <body>
 <div id="app-shell">

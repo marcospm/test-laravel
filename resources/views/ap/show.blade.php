@@ -1,0 +1,82 @@
+@extends('layouts.app')
+
+@section('title', 'AP · Policía Local de Sa Pobla')
+
+@php
+    $resuelta = in_array($s->estado, ['aprobada', 'rechazada', 'cancelada'], true);
+    $aprobada = $s->estado === 'aprobada';
+@endphp
+
+@section('content')
+<div class="container">
+    <h1>AP · {{ $agente?->numero_interno ?: '—' }}</h1>
+    <div class="card"><div class="card-body">
+        <p><strong>Fecha:</strong> {{ \App\Support\Fechas::conDia($s->fecha) }}</p>
+        <p><strong>Turno:</strong> {{ \App\Support\CuadranteMensual::labelTurno($s->turno) }}</p>
+        <p><strong>Motivo:</strong> {{ $s->motivo }}</p>
+        <p><strong>Estado:</strong> @include('partials.estado', ['estado' => $s->estado])</p>
+        <ol class="cambio-pasos" style="margin:1rem 0;padding-left:1.25rem;line-height:1.6">
+            <li style="color:#166534">✓ Solicitud registrada</li>
+            <li style="{{ $resuelta ? 'color:#166534' : '' }}">
+                {{ $resuelta ? '✓' : '2.' }} El responsable (o supervisor) revisa y decide
+                @if ($s->estado === 'pendiente_aprobacion') <em>(en curso)</em> @endif
+            </li>
+            <li style="{{ $aprobada ? 'color:#166534' : '' }}">
+                {{ $aprobada ? '✓' : '3.' }} Si se aprueba, se aplica en el cuadrante como AP
+            </li>
+        </ol>
+        @if ($s->estado === 'pendiente_aprobacion' && !$puedeAprobar)
+            <p class="text-muted">Tu solicitud está pendiente de revisión por el responsable.</p>
+        @endif
+        @if ($puedeAprobar)
+            <div class="alert" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;padding:0.85rem 1rem;border-radius:8px;margin:1rem 0">
+                <strong>Acción requerida:</strong> esta AP está pendiente y puedes aprobarla o rechazarla.
+            </div>
+        @endif
+        @if ($s->motivo_rechazo)
+            <p><strong>Motivo rechazo:</strong> {{ $s->motivo_rechazo }}</p>
+        @endif
+        @if (!empty($s->motivo_cancelacion))
+            <p><strong>Motivo cancelación:</strong> {{ $s->motivo_cancelacion }}</p>
+        @endif
+        @if ($avisos)
+            <div class="alert alert-warning">
+                <strong>Antes de aprobar</strong>
+                <ul style="margin:0.35rem 0 0 1rem">@foreach ($avisos as $a)<li>{{ $a }}</li>@endforeach</ul>
+            </div>
+        @endif
+
+        <div class="actions d-flex gap-2" style="margin-top:1rem;flex-wrap:wrap;align-items:flex-start">
+            @if ($puedeAprobar)
+                <form method="POST" action="{{ route('ap.aprobar', $s->id) }}"
+                      onsubmit="return confirm(@js($avisos ? "¿Aprobar esta solicitud de AP?\n\nAvisos:\n- ".implode("\n- ", $avisos) : '¿Aprobar esta solicitud de AP?'))">
+                    @csrf
+                    <button class="btn btn-primary" type="submit">Aprobar</button>
+                </form>
+                <details class="accion-motivo">
+                    <summary class="btn btn-danger">Rechazar</summary>
+                    <form method="POST" action="{{ route('ap.rechazar', $s->id) }}" class="card" style="margin-top:0.5rem"><div class="card-body">
+                        @csrf
+                        <label class="form-label" for="motivo-rechazo">Motivo del rechazo</label>
+                        <textarea class="form-control" id="motivo-rechazo" name="motivo" rows="2" required></textarea>
+                        <button class="btn btn-danger" type="submit" style="margin-top:0.5rem">Confirmar rechazo</button>
+                    </div></form>
+                </details>
+            @endif
+            @if ($puedeCancelar)
+                <details class="accion-motivo">
+                    <summary class="btn btn-secondary">Cancelar solicitud</summary>
+                    <form method="POST" action="{{ route('ap.cancelar', $s->id) }}" class="card" style="margin-top:0.5rem"
+                          onsubmit="return confirm(@js($aprobada ? '¿Cancelar la AP aprobada? Se restaurará el día a trabajo.' : '¿Cancelar la solicitud?'))"><div class="card-body">
+                        @csrf
+                        <label class="form-label" for="motivo-cancelacion">Motivo de la cancelación</label>
+                        <textarea class="form-control" id="motivo-cancelacion" name="motivo" rows="2" required></textarea>
+                        <button class="btn btn-secondary" type="submit" style="margin-top:0.5rem">Confirmar cancelación</button>
+                    </div></form>
+                </details>
+            @endif
+            <a href="{{ route('ap.index') }}" class="btn btn-secondary">Volver</a>
+        </div>
+    </div></div>
+</div>
+@endsection
