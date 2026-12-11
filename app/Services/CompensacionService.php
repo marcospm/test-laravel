@@ -12,6 +12,11 @@ use Illuminate\Support\Facades\DB;
 /** Días de compensación. Mismas reglas que js/services/compensacionService.js. */
 class CompensacionService extends AusenciaService
 {
+    protected function exigeAprobacionAjena(): bool
+    {
+        return true;
+    }
+
     public const TABLA = 'app_solicitudes_compensacion';
 
     public const KIND = 'compensacion';
@@ -96,8 +101,24 @@ class CompensacionService extends AusenciaService
         $this->ausencias->assertSinConflictos('compensacion', (int) $user->id, $fecha);
 
         $id = $this->insertar($user, ['fecha' => $fecha, 'turno' => $turno, 'motivo' => trim($motivo)]);
+        $s = $this->find($id);
+        $num = $user->numero_interno ?: $user->username;
+        $this->avisarPendiente(
+            $user,
+            $id,
+            "Nº {$num} pide un día de compensación el ".Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).').',
+            implode("\n", array_filter([
+                '⏳ Nuevo día de compensación pendiente',
+                "Agente: Nº {$num}",
+                '📅 '.Fechas::conDia($s->fecha),
+                '🕒 '.CuadranteMensual::labelTurno($s->turno),
+                $this->lineaMotivo($s),
+                '➡️ Cuadrante → Solicitudes / Compensación',
+            ])),
+            'compensacion',
+        );
 
-        return $this->autoaprobar($user, $id) ?? $this->find($id);
+        return $s;
     }
 
     public function aprobar(Policia $user, int $id): object

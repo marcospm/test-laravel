@@ -21,9 +21,10 @@ class ApController extends AusenciaController
         return [
             'ruta' => 'ap', 'modo' => 'turno', 'clave' => 'ap', 'excluir' => 'apId',
             'titulo' => 'Asuntos personales (AP)', 'corto' => 'AP', 'nueva' => 'Nueva solicitud de AP',
+            'flujoAprobacion' => true,
             'boton' => 'Nueva solicitud', 'aplicada' => 'Si se aprueba, se aplica en el cuadrante como AP',
-            'creada' => 'Solicitud de AP creada.', 'creadaAprobada' => 'Solicitud de AP creada y aprobada.',
-            'aprobada' => 'AP aprobada y aplicada.', 'confirmarAprobar' => '¿Aprobar esta solicitud de AP?',
+            'creada' => 'Solicitud de AP enviada. Queda pendiente de aprobación.', 'creadaAprobada' => 'Solicitud de AP creada y aprobada.',
+            'aprobada' => 'AP aprobada y aplicada.', 'confirmarAprobar' => '¿Aprobar esta solicitud de AP? Se aplicará en el cuadrante.',
             'confirmarCancelarAprobada' => '¿Cancelar la AP aprobada? Se restaurará el día a trabajo.',
             'varios' => 'tienes varios turnos; elige cuál solicitas como AP.',
         ];

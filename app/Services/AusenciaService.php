@@ -56,9 +56,25 @@ abstract class AusenciaService
         return $sol && ! $sol->isAdmin() && (int) $sol->depende_de_id === (int) $user->id;
     }
 
+    /**
+     * Como en un cambio de turno: quien pide no se aprueba a sí mismo.
+     * Bajas siguen pudiendo autoaprobarse si las pide un admin o un supervisor.
+     */
+    protected function exigeAprobacionAjena(): bool
+    {
+        return false;
+    }
+
     public function puedeAprobar(object $s, Policia $user): bool
     {
-        return $s->estado === 'pendiente_aprobacion' && $this->esResponsable($s, $user);
+        if ($s->estado !== 'pendiente_aprobacion') {
+            return false;
+        }
+        if ($this->exigeAprobacionAjena() && (int) $s->solicitante_id === (int) $user->id) {
+            return false;
+        }
+
+        return $this->esResponsable($s, $user);
     }
 
     public function puedeCancelar(object $s, Policia $user): bool
@@ -146,5 +162,21 @@ abstract class AusenciaService
         $m = trim((string) ($s->motivo ?? ''));
 
         return $m !== '' ? "📝 Motivo: {$m}" : null;
+    }
+
+    /**
+     * Avisa a quien tiene que aprobar (responsable, o admin/supervisor si no hay).
+     * Campana siempre. Los botones de Telegram solo si el webhook ya los atiende ($prefijoBoton).
+     */
+    protected function avisarPendiente(Policia $sol, int $id, string $campana, string $telegram, string $clave, ?string $prefijoBoton = null): void
+    {
+        foreach ($this->avisos->aprobadores((int) $sol->id) as $p) {
+            $this->avisos->campana((int) $p->id, 'info', $campana, "/{$clave}/{$id}", $clave);
+            $teclado = $prefijoBoton ? ['inline_keyboard' => [[
+                ['text' => '✅ Aprobar', 'callback_data' => "{$prefijoBoton}y|{$id}|{$p->id}"],
+                ['text' => '❌ Rechazar', 'callback_data' => "{$prefijoBoton}n|{$id}|{$p->id}"],
+            ]]] : null;
+            $this->avisos->telegram($p, $telegram, $clave, $teclado);
+        }
     }
 }

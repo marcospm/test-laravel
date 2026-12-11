@@ -28,12 +28,20 @@
         @endif
         <p><strong>Estado:</strong> @include('partials.estado', ['estado' => $s->estado])</p>
         <ol class="cambio-pasos" style="margin:1rem 0;padding-left:0;list-style:none;line-height:1.6">
-            <li style="color:#166534">✓ Solicitud registrada</li>
-            <li style="{{ $resuelta ? 'color:#166534' : '' }}">
-                {{ $resuelta ? '✓' : '2.' }} El responsable (o supervisor) revisa y decide
-                @if ($s->estado === 'pendiente_aprobacion') <em>(en curso)</em> @endif
-            </li>
-            <li style="{{ $aprobada ? 'color:#166534' : '' }}">{{ $aprobada ? '✓' : '3.' }} {{ $cfg['aplicada'] }}</li>
+            @if ($cfg['flujoAprobacion'] ?? false)
+                <li style="color:#166534">✓ Solicitud enviada</li>
+                <li style="{{ $aprobada ? 'color:#166534' : '' }}">
+                    {{ $aprobada ? '✓' : '2.' }} El responsable aprueba y se aplica en el cuadrante
+                    @if ($s->estado === 'pendiente_aprobacion') <em>(en curso)</em> @endif
+                </li>
+            @else
+                <li style="color:#166534">✓ Solicitud registrada</li>
+                <li style="{{ $resuelta ? 'color:#166534' : '' }}">
+                    {{ $resuelta ? '✓' : '2.' }} El responsable (o supervisor) revisa y decide
+                    @if ($s->estado === 'pendiente_aprobacion') <em>(en curso)</em> @endif
+                </li>
+                <li style="{{ $aprobada ? 'color:#166534' : '' }}">{{ $aprobada ? '✓' : '3.' }} {{ $cfg['aplicada'] }}</li>
+            @endif
         </ol>
         @if ($s->estado === 'pendiente_aprobacion' && !$puedeAprobar)
             <p class="text-muted">Tu solicitud está pendiente de revisión por el responsable.</p>
@@ -57,7 +65,7 @@
                 <form method="POST" action="{{ route($ruta.'.aprobar', $s->id) }}"
                       onsubmit="return confirm(@js($avisos ? $cfg['confirmarAprobar']."\n\nAvisos:\n- ".implode("\n- ", $avisos) : $cfg['confirmarAprobar']))">
                     @csrf
-                    <button class="btn btn-primary" type="submit">Aprobar</button>
+                    <button class="btn btn-primary" type="submit">{{ ($cfg['flujoAprobacion'] ?? false) ? 'Aprobar y aplicar' : 'Aprobar' }}</button>
                 </form>
                 <details class="accion-motivo">
                     <summary class="btn btn-danger">Rechazar</summary>

@@ -24,9 +24,10 @@ class VacacionesController extends AusenciaController
         return [
             'ruta' => 'vacaciones', 'modo' => 'rango', 'clave' => 'vacaciones', 'excluir' => 'vacacionesId',
             'titulo' => 'Vacaciones', 'corto' => 'Vacaciones', 'nueva' => 'Solicitar vacaciones',
+            'flujoAprobacion' => true,
             'boton' => 'Solicitar vacaciones', 'aplicada' => 'Si se aprueba, los servicios del periodo se marcan como vacaciones',
-            'creada' => 'Solicitud de vacaciones creada.', 'creadaAprobada' => 'Vacaciones creadas y aprobadas.',
-            'aprobada' => 'Vacaciones aprobadas y aplicadas.', 'confirmarAprobar' => '¿Aprobar estas vacaciones?',
+            'creada' => 'Solicitud de vacaciones enviada. Queda pendiente de aprobación.', 'creadaAprobada' => 'Vacaciones creadas y aprobadas.',
+            'aprobada' => 'Vacaciones aprobadas y aplicadas.', 'confirmarAprobar' => '¿Aprobar estas vacaciones? Se aplicarán en el cuadrante.',
             'confirmarCancelarAprobada' => '¿Cancelar las vacaciones aprobadas? Se restaurarán los turnos de trabajo.',
             'sinMotivo' => true, 'eliminar' => true, 'periodo' => true,
         ];

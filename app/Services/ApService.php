@@ -17,6 +17,11 @@ use Illuminate\Support\Facades\DB;
  */
 class ApService extends AusenciaService
 {
+    protected function exigeAprobacionAjena(): bool
+    {
+        return true;
+    }
+
     public const TABLA = 'app_solicitudes_ap';
 
     public const KIND = 'ap';
@@ -97,28 +102,24 @@ class ApService extends AusenciaService
         $this->assertCuota($user, $fecha);
 
         $id = $this->insertar($user, ['fecha' => $fecha, 'turno' => $turnoCuadrante, 'motivo' => $motivo]);
-        if ($aprobada = $this->autoaprobar($user, $id)) {
-            return $aprobada;
-        }
-
         $s = $this->find($id);
-        $sol = $user;
-        $texto = implode("\n", array_filter([
-            '⏳ Nueva solicitud de AP pendiente',
-            'Agente: Nº '.($sol->numero_interno ?: $sol->username),
-            '📅 '.Fechas::conDia($s->fecha),
-            '🕒 '.CuadranteMensual::labelTurno($s->turno),
-            $this->lineaMotivo($s),
-            'Pulsa ✅ Aprobar o ❌ Rechazar.',
-            'Si rechazas, el bot te pedirá escribir el motivo y confirmar.',
-        ]));
-        foreach ($this->avisos->aprobadores((int) $user->id) as $p) {
-            // Mismos botones que la app original: los atiende su webhook de Telegram.
-            $this->avisos->telegram($p, $texto, 'ap', ['inline_keyboard' => [[
-                ['text' => '✅ Aprobar', 'callback_data' => "ay|{$id}|{$p->id}"],
-                ['text' => '❌ Rechazar', 'callback_data' => "an|{$id}|{$p->id}"],
-            ]]]);
-        }
+        $num = $user->numero_interno ?: $user->username;
+        $this->avisarPendiente(
+            $user,
+            $id,
+            "Nº {$num} solicita un AP el ".Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).').',
+            implode("\n", array_filter([
+                '⏳ Nueva solicitud de AP pendiente',
+                "Agente: Nº {$num}",
+                '📅 '.Fechas::conDia($s->fecha),
+                '🕒 '.CuadranteMensual::labelTurno($s->turno),
+                $this->lineaMotivo($s),
+                'Pulsa ✅ Aprobar o ❌ Rechazar.',
+                'Si rechazas, el bot te pedirá escribir el motivo y confirmar.',
+            ])),
+            'ap',
+            'a',
+        );
 
         return $s;
     }

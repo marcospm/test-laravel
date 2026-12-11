@@ -21,9 +21,10 @@ class CompensacionController extends AusenciaController
         return [
             'ruta' => 'compensacion', 'modo' => 'turno', 'clave' => 'compensacion', 'excluir' => 'compensacionId',
             'titulo' => 'Días de compensación', 'corto' => 'Compensación', 'nueva' => 'Nuevo día de compensación',
+            'flujoAprobacion' => true,
             'boton' => 'Pedir día', 'aplicada' => 'Si se aprueba, se marca en el cuadrante como DC',
-            'creada' => 'Solicitud de compensación creada.', 'creadaAprobada' => 'Día de compensación creado y aprobado.',
-            'aprobada' => 'Día de compensación aprobado.', 'confirmarAprobar' => '¿Aprobar este día de compensación?',
+            'creada' => 'Solicitud de compensación enviada. Queda pendiente de aprobación.', 'creadaAprobada' => 'Día de compensación creado y aprobado.',
+            'aprobada' => 'Día de compensación aprobado y aplicado.', 'confirmarAprobar' => '¿Aprobar este día de compensación? Se aplicará en el cuadrante.',
             'confirmarCancelarAprobada' => '¿Cancelar el día aprobado? Se restaurará el turno de trabajo.',
             'varios' => 'tienes varios turnos; elige cuál quieres compensar.',
             'motivoObligatorio' => false,

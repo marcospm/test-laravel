@@ -7,6 +7,9 @@
 @section('content')
 <div class="container">
     <h1>{{ $cfg['nueva'] }}</h1>
+    @if ($cfg['flujoAprobacion'] ?? false)
+        <p class="text-muted">Queda pendiente hasta que la apruebe tu responsable, un supervisor o un administrador. No hace falta que la acepte un compañero, y tú no puedes aprobar la tuya.</p>
+    @endif
     <div class="card"><div class="card-body">
         <form method="POST" action="{{ $s ? route($cfg['ruta'].'.update', $s->id) : route($cfg['ruta'].'.store') }}" id="form-ausencia">
             @csrf

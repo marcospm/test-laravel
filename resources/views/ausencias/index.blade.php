@@ -19,12 +19,39 @@
         <div>
             <h1>{{ $cfg['titulo'] }}</h1>
             @if ($resumen)<p class="text-muted">{!! $resumen !!}</p>@endif
+            @if (($pendientes ?? collect())->count())
+                <p class="text-muted" style="margin:0.35rem 0 0">Tienes <strong>{{ $pendientes->count() }}</strong> solicitud(es) pendientes de tu aprobación.</p>
+            @endif
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route($cfg['ruta'].'.create') }}" class="btn btn-primary">{{ $cfg['boton'] }}</a>
             <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>
         </div>
     </div>
+
+    @if (($pendientes ?? collect())->count())
+        <div class="card mb-4" style="border-color:#bfdbfe;background:#eff6ff"><div class="card-body">
+            <h2 style="margin:0 0 0.75rem;font-size:1.05rem;color:#1e40af">Pendientes de tu aprobación</h2>
+            <table class="table table-stack-mobile">
+                <thead><tr><th>Agente</th><th>Cuándo</th><th></th></tr></thead>
+                <tbody>
+                @foreach ($pendientes as $s)
+                    <tr>
+                        <td data-label="Agente">{{ $s->numero_interno ?: '—' }}{{ $s->nombre ? ' · '.$s->nombre : '' }}</td>
+                        <td data-label="Cuándo">
+                            @if ($cfg['modo'] === 'rango')
+                                {{ \App\Support\Fechas::corta($s->fecha_inicio) }}@if (substr((string) $s->fecha_fin, 0, 10) !== substr((string) $s->fecha_inicio, 0, 10)) — {{ \App\Support\Fechas::corta($s->fecha_fin) }}@endif
+                            @else
+                                {{ \App\Support\Fechas::conDia($s->fecha) }} · {{ \App\Support\CuadranteMensual::labelTurno($s->turno) }}
+                            @endif
+                        </td>
+                        <td data-label=""><a href="{{ route($cfg['ruta'].'.show', $s->id) }}" class="btn btn-sm btn-primary">Ver y aprobar</a></td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div></div>
+    @endif
 
     @include('partials.filtros-solicitudes')
 

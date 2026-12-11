@@ -47,7 +47,7 @@ abstract class AusenciaController extends Controller
         ];
         $fecha = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v);
 
-        $lista = DB::table($svc::TABLA.' as s')
+        $qBase = DB::table($svc::TABLA.' as s')
             ->leftJoin('policias as p', 'p.id', '=', 's.solicitante_id')
             ->select('s.*', 'p.numero_interno', 'p.nombre')
             ->when(! $user->isAdmin() && ! $user->isSupervisor(), fn ($w) => $w->where(fn ($w) => $w
@@ -59,11 +59,22 @@ abstract class AusenciaController extends Controller
                 ->where('p.numero_interno', 'ilike', '%'.$q['texto'].'%')
                 ->orWhere('p.nombre', 'ilike', '%'.$q['texto'].'%')
                 ->orWhere('s.motivo', 'ilike', '%'.$q['texto'].'%')))
-            ->orderByDesc('s.id')
-            ->paginate(10)
-            ->withQueryString();
+            ->orderByDesc('s.id');
 
-        return view('ausencias.index', ['lista' => $lista, 'q' => $q, 'cfg' => $cfg, 'resumen' => $this->resumen($user)]);
+        // Arriba, lo que espera tu aprobación (sin el paso del compañero de un cambio de turno).
+        $pendientes = collect();
+        if ($cfg['flujoAprobacion'] ?? false) {
+            $pendientes = (clone $qBase)->where('s.estado', 'pendiente_aprobacion')->orderByDesc('s.id')->get()
+                ->filter(fn ($s) => $svc->puedeAprobar($s, $user))->values();
+            if ($pendientes->isNotEmpty()) {
+                $qBase->whereNotIn('s.id', $pendientes->pluck('id'));
+            }
+        }
+        $lista = $qBase->paginate(10)->withQueryString();
+
+        return view('ausencias.index', [
+            'lista' => $lista, 'pendientes' => $pendientes, 'q' => $q, 'cfg' => $cfg, 'resumen' => $this->resumen($user),
+        ]);
     }
 
     public function create()

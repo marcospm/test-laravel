@@ -22,6 +22,11 @@ use Illuminate\Support\Facades\Log;
  */
 class VacacionesService extends AusenciaService
 {
+    protected function exigeAprobacionAjena(): bool
+    {
+        return true;
+    }
+
     public const TABLA = 'app_solicitudes_vacaciones';
 
     public const KIND = 'vacaciones';
@@ -302,17 +307,21 @@ class VacacionesService extends AusenciaService
             'anio' => $p['anio'], 'mes' => $p['mes'], 'decena' => null,
             'fecha_inicio' => $p['inicio'], 'fecha_fin' => $p['fin'], 'dias_bloque' => $servicios,
         ]);
-        if ($aprobada = $this->autoaprobar($user, $id)) {
-            return $aprobada;
-        }
-
         $s = $this->find($id);
-        $this->avisos->telegramVarios($this->avisos->aprobadores((int) $user->id), implode("\n", [
-            '⏳ Nueva solicitud de vacaciones pendiente',
-            'Agente: Nº '.($user->numero_interno ?: $user->username),
-            '📅 '.$this->rango($s)." ({$servicios} día".($servicios === 1 ? '' : 's').')',
-            '➡️ Cuadrante → Solicitudes / Vacaciones',
-        ]), 'vacaciones');
+        $num = $user->numero_interno ?: $user->username;
+        $dias = "{$servicios} día".($servicios === 1 ? '' : 's');
+        $this->avisarPendiente(
+            $user,
+            $id,
+            "Nº {$num} solicita vacaciones ".$this->rango($s)." ({$dias}).",
+            implode("\n", [
+                '⏳ Nueva solicitud de vacaciones pendiente',
+                "Agente: Nº {$num}",
+                '📅 '.$this->rango($s)." ({$dias})",
+                '➡️ Cuadrante → Solicitudes / Vacaciones',
+            ]),
+            'vacaciones',
+        );
 
         return $s;
     }
