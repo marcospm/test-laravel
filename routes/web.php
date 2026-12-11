@@ -211,6 +211,21 @@ Route::middleware('auth')->group(function () {
         Route::get('/{tipo}', 'ver')->where('tipo', 'turnos-extra|prolongacion|turnos-especificos|policia-tutor')->name('ver');
     });
 
+    // Mapa policial (cualquier agente crea y corrige apuntes y tipos)
+    Route::prefix('mapa')->name('mapa.')->controller(\App\Http\Controllers\MapaController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/nuevo', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{id}/editar', 'edit')->whereNumber('id')->name('edit');
+        Route::post('/{id}', 'update')->whereNumber('id')->name('update');
+        Route::post('/{id}/estado', 'estado')->whereNumber('id')->name('estado');
+        Route::post('/{id}/eliminar', 'destroy')->whereNumber('id')->name('destroy');
+        Route::get('/tipos', 'tipos')->name('tipos');
+        Route::post('/tipos', 'guardarTipo')->name('tipos.store');
+        Route::post('/tipos/{id}', 'guardarTipo')->where('id', '[a-z0-9_]+')->name('tipos.update');
+        Route::post('/tipos/{id}/eliminar', 'eliminarTipo')->where('id', '[a-z0-9_]+')->name('tipos.destroy');
+    });
+
     // Administración de policías (solo admin) e impersonación
     Route::prefix('policias')->name('policias.')->middleware('rol:admin')->controller(PoliciaAdminController::class)->group(function () {
         Route::get('/', 'index')->name('index');

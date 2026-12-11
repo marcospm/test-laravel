@@ -30,6 +30,7 @@ class AppState
         'ordenesServicio' => ['Órdenes de servicio', 'Documentación e informes', null],
         'informeFinDeSemana' => ['Informe semanal', 'Documentación e informes', null],
         'reportes' => ['Reportes', 'Documentación e informes', null],
+        'mapa' => ['Mapa policial', 'Documentación e informes', null],
         'vestuario' => ['Vestuario', 'Material y buzón', null],
         'armamento' => ['Armamento', 'Material y buzón', null],
         'sugerencias' => ['Buzón de sugerencias', 'Material y buzón', null],
@@ -94,8 +95,17 @@ class AppState
         $nuevo = ComoUsuario::run($u, function () use ($fn) {
             $raw = DB::table('cuadrante_app_state')->where('id', 1)->lockForUpdate()->value('payload');
             $payload = is_string($raw) ? (json_decode($raw, true) ?: []) : (array) $raw;
+            $reglasAntes = $payload['meta']['rules'] ?? null;
             $fn($payload);
-            DB::table('cuadrante_app_state')->where('id', 1)->update(['payload' => json_encode($payload, JSON_UNESCAPED_UNICODE)]);
+            $json = json_encode($payload, JSON_UNESCAPED_UNICODE);
+            if (is_array($payload['meta'] ?? null) && array_key_exists('rules', $payload['meta']) && $payload['meta']['rules'] == $reglasAntes) {
+                // Reglas sin cambios: se conserva el JSON exacto guardado ({} no pasa a ser []), para que
+                // la protección de la base de datos no lo tome como un cambio de reglas hecho por un no-admin.
+                DB::update("update cuadrante_app_state set payload = jsonb_set(?::jsonb, '{meta,rules}', payload->'meta'->'rules') where id = 1 and payload->'meta'->'rules' is not null", [$json])
+                    || DB::table('cuadrante_app_state')->where('id', 1)->update(['payload' => $json]);
+            } else {
+                DB::table('cuadrante_app_state')->where('id', 1)->update(['payload' => $json]);
+            }
 
             return $payload;
         });

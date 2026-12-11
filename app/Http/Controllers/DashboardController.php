@@ -24,6 +24,7 @@ class DashboardController extends Controller
         'hojasServicio' => ['hojas-servicio.index', []],
         'informeFinDeSemana' => ['informes-fds.index', []],
         'reportes' => ['reportes.index', []],
+        'mapa' => ['mapa.index', []],
         'especialidades' => ['especialidades.index', []],
         'policias' => ['policias.index', []],
         'cuadrantes' => ['cuadrantes.admin', []],
@@ -72,7 +73,7 @@ class DashboardController extends Controller
             $seccion('Mi cuenta', [$boton('perfil'), $boton('notificaciones')]),
             $seccion('Permisos y cambios', array_map($boton, ['cambios', 'ap', 'bajas', 'compensacion', 'vacaciones'])),
             $seccion('Refuerzos y horas', array_map($boton, ['prolongacion', 'turnosEspecificos', 'turnosExtra', 'prioridadExtra'])),
-            $seccion('Documentación e informes', array_map($boton, ['hojasServicio', 'ordenesServicio', 'informeFinDeSemana', 'reportes'])),
+            $seccion('Documentación e informes', array_map($boton, ['hojasServicio', 'ordenesServicio', 'informeFinDeSemana', 'reportes', 'mapa'])),
             $seccion('Material y buzón', array_map($boton, ['vestuario', 'armamento', 'sugerencias'])),
         ], fn ($s) => $s['botones']);
 
