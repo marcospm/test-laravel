@@ -229,6 +229,7 @@ Route::middleware('auth')->group(function () {
     // Administración de policías (solo admin) e impersonación
     Route::prefix('policias')->name('policias.')->middleware('rol:admin')->controller(PoliciaAdminController::class)->group(function () {
         Route::get('/', 'index')->name('index');
+        Route::get('/grupos', 'grupos')->name('grupos');
         Route::get('/nuevo', 'create')->name('create');
         Route::post('/', 'store')->name('store');
         Route::get('/{id}', 'edit')->whereNumber('id')->name('edit');
@@ -236,6 +237,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/eliminar', 'destroy')->whereNumber('id')->name('destroy');
         Route::post('/{id}/acceso', 'acceso')->whereNumber('id')->middleware('throttle:10,1')->name('acceso');
         Route::post('/{id}/impersonar', 'impersonar')->whereNumber('id')->name('impersonar');
+        Route::post('/{id}/probar-telegram', 'probarTelegram')->whereNumber('id')->middleware('throttle:5,1')->name('probarTelegram');
         Route::post('/{id}/tutor', 'tutorCrear')->whereNumber('id')->name('tutorCrear');
         Route::post('/{id}/tutor/{periodo}/quitar', 'tutorQuitar')->whereNumber(['id', 'periodo'])->name('tutorQuitar');
     });

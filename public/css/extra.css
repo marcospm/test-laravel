@@ -3419,3 +3419,10 @@ a.nav-user-link:focus {
   .dia-especial-row .de-etiqueta, .dia-especial-row .de-quitar { grid-column: 1 / -1; }
   .dia-especial-row .de-quitar { width: 100%; }
 }
+
+/* Gestión de policías: botones de la fila sin cortarse en escritorio */
+@media (min-width: 769px) {
+  .table-policia th, .table-policia td { padding: .55rem .4rem; }
+  .table-policia td.actions { display: table-cell; width: 6.8rem; }
+  .table-policia td.actions .btn { display: block; width: 100%; text-align: center; margin: 0 0 .25rem; }
+}

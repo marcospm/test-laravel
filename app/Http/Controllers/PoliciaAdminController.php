@@ -15,30 +15,60 @@ class PoliciaAdminController extends Controller
 {
     public function __construct(private PoliciaAdminService $svc) {}
 
-    public function index(Request $request)
+    /** Lista como policia.js: todos los no eliminados; los filtros se aplican al momento en el navegador. */
+    public function index()
     {
-        $f = ['texto' => trim((string) $request->query('texto', '')), 'rol' => (string) $request->query('rol', 'all'), 'grupo' => (string) $request->query('grupo', 'all'), 'estado' => (string) $request->query('estado', 'activos')];
-        $lista = Policia::query()->where(fn ($q) => $f['estado'] === 'eliminados' ? $q->where('eliminado', true) : $q->whereNull('eliminado')->orWhere('eliminado', false))->get()
-            ->filter(function ($p) use ($f) {
-                if ($f['estado'] === 'activos' && $p->activo === false) {
-                    return false;
-                }
-                if ($f['estado'] === 'inactivos' && $p->activo !== false) {
-                    return false;
-                }
-                if ($f['rol'] !== 'all' && ! in_array($f['rol'], $p->roles(), true)) {
-                    return false;
-                }
-                if ($f['grupo'] !== 'all' && (string) $p->grupo !== ($f['grupo'] === 'sin' ? '' : $f['grupo'])) {
-                    return false;
-                }
-                $t = mb_strtolower($f['texto']);
+        $lista = Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->get()
+            ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
+        $reglas = app(Reglas::class);
+        $rules = app(\App\Support\AppState::class)->rules();
+        $resp = [];
+        foreach (['vestuario' => 'ROLE_RESPONSABLE_VESTUARIO', 'armamento' => 'ROLE_RESPONSABLE_ARMAMENTO'] as $t => $rol) {
+            $ids = array_map('intval', (array) ($rules[$t]['destinatariosIds'] ?? []));
+            $resp[$t] = $ids ?: $lista->filter(fn ($p) => in_array($rol, $p->roles(), true))->pluck('id')->map(fn ($i) => (int) $i)->all();
+        }
+        // Años con cupo: los del cuadrante de cada agente (máx. 5) y los que tienen AP, vacaciones o compensación.
+        $anios = [];
+        foreach (DB::table('app_cuadrantes')->get(['policia_id', 'fecha_inicio', 'fecha_fin']) as $c) {
+            $a = (int) substr($c->fecha_inicio, 0, 4);
+            $f = min((int) substr($c->fecha_fin, 0, 4), $a + 5);
+            for ($y = $a; $y <= max($a, $f); $y++) {
+                $anios[(int) $c->policia_id][$y] = true;
+            }
+        }
+        foreach (DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')->whereIn('d.tipo', ['ap', 'vacaciones', 'compensacion'])
+            ->selectRaw('c.policia_id, extract(year from d.fecha)::int as y')->distinct()->get() as $r) {
+            $anios[(int) $r->policia_id][(int) $r->y] = true;
+        }
+        $ap = app(\App\Services\ApService::class);
+        $vac = app(\App\Services\VacacionesService::class);
+        $comp = app(\App\Services\CompensacionService::class);
+        $cupos = [];
+        foreach ($lista as $p) {
+            $ys = array_keys($anios[(int) $p->id] ?? [(int) date('Y') => true]);
+            sort($ys);
+            foreach ($ys as $y) {
+                $apT = $ap->totalDias($p, $y);
+                $apR = $ap->diasRestantes($p, $y);
+                $vT = $vac->maxDiasAnuales($p, $y);
+                $cS = $comp->saldo($p, $y);
+                $cupos[$p->id][] = ['anio' => $y, 'ap' => ['total' => $apT, 'usados' => $apT - $apR, 'restantes' => $apR],
+                    'compensacion' => $cS, 'vacaciones' => ['total' => $vT, 'usados' => $vac->diasUsados((int) $p->id, $y), 'restantes' => max(0, $vT - $vac->diasUsados((int) $p->id, $y))]];
+            }
+        }
 
-                return $t === '' || str_contains(mb_strtolower($p->numero_interno.' '.$p->username.' '.$p->nombre.' '.$p->categoria), $t);
-            })->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
+        return view('policias.index', ['lista' => $lista, 'grupos' => $lista->pluck('grupo')->filter(fn ($g) => $g !== null && $g !== '')->unique()->sort()->values(),
+            'nums' => $lista->pluck('numero_interno', 'id'), 'resp' => $resp, 'cupos' => $cupos, 'yo' => (int) auth()->id(),
+            'cuotaPropia' => fn ($p) => $p->dias_ap_defecto !== null || $p->dias_por_bloque !== null || $p->bloques_anuales_defecto !== null]);
+    }
 
-        return view('policias.index', ['lista' => $lista, 'f' => $f, 'grupos' => Policia::query()->whereNotNull('grupo')->distinct()->orderBy('grupo')->pluck('grupo'),
-            'nums' => Policia::pluck('numero_interno', 'id')]);
+    /** Imprimir / PDF con la distribución de grupos (activos salvo la cuenta admin). */
+    public function grupos()
+    {
+        $pl = Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
+            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT));
+
+        return view('policias.grupos', ['porGrupo' => $pl->filter(fn ($p) => $p->grupo !== null)->groupBy('grupo')->sortKeys(), 'sinGrupo' => $pl->filter(fn ($p) => $p->grupo === null), 'total' => $pl->count()]);
     }
 
     private function formulario(?Policia $p)
@@ -54,6 +84,26 @@ class PoliciaAdminController extends Controller
             'tutor' => $p ? DB::table('app_policia_tutor')->where('policia_id', $p->id)->orderBy('fecha_inicio')->get() : collect(),
             'tieneAcceso' => $p && $p->auth_user_id,
         ]);
+    }
+
+    /** Mensaje de prueba al chat de un agente (respeta el interruptor y el modo prueba de Telegram). */
+    public function probarTelegram(Request $request, int $id, \App\Support\Avisos $avisos)
+    {
+        $p = Policia::find($id) ?? abort(404);
+        $tg = app(Reglas::class)->telegram();
+        if (! $tg['enabled']) {
+            throw new ErrorNegocio('Telegram está desactivado en Configuraciones: no se ha enviado nada.');
+        }
+        if (! Reglas::chatId($p->telegram_chat_id)) {
+            throw new ErrorNegocio('Este policía no tiene un chat de Telegram válido guardado. Escríbelo y guarda la ficha antes de probar.');
+        }
+        $ok = $avisos->telegram($p, '🧪 Prueba de avisos de la app del cuadrante. Si lo ves, tu Telegram está bien vinculado.', 'prueba', null, true);
+
+        if (! $ok) {
+            throw new ErrorNegocio('Telegram no aceptó el mensaje. Comprueba que el agente ha escrito antes al bot y que el chat ID es correcto.');
+        }
+
+        return back()->with('status', 'Mensaje de prueba enviado'.($tg['redirectAll'] ? ' (modo prueba: al chat de pruebas).' : '.'));
     }
 
     public function create()
