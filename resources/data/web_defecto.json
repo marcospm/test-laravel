@@ -1,0 +1,135 @@
+{
+ "brandShort": "Policia Local",
+ "intranetLabel": "Accés a la intranet",
+ "hero": {
+  "title": "Policia Local de Sa Pobla",
+  "lead": "Seguretat ciutadana, trànsit i proximitat al servei del municipi.",
+  "logoSrc": "images/logo-policia-sa-pobla.png",
+  "ctaPrimaryLabel": "Trucar · 971 86 22 86",
+  "ctaPrimaryTel": "+34971862286",
+  "ctaSecondaryLabel": "Informació i serveis"
+ },
+ "contact": {
+  "addressLabel": "Adreça",
+  "address": "Plaça del Tren, Sa Pobla",
+  "phoneLabel": "Telèfon",
+  "phones": [
+   {
+    "label": "971 86 22 86",
+    "tel": "+34971862286"
+   },
+   {
+    "label": "607 86 22 86",
+    "tel": "+34607862286"
+   }
+  ],
+  "emailLabel": "Correu",
+  "email": "policialocal@sapobla.cat",
+  "socialLabel": "Xarxes",
+  "social": [
+   {
+    "label": "Facebook",
+    "href": "https://www.facebook.com/policialocaldesapobla/"
+   },
+   {
+    "label": "Instagram",
+    "href": "https://www.instagram.com/policiasapobla/"
+   },
+   {
+    "label": "Ajuntament",
+    "href": "https://sapobla.cat/ca/adreces/policia-local-0"
+   }
+  ]
+ },
+ "info": {
+  "title": "Informació i serveis",
+  "lead": "Obre cada bloc per consultar el detall. Tot el contingut oficial en un sol lloc.",
+  "sections": [
+   {
+    "id": "competencies",
+    "summary": "Competències",
+    "kind": "bullets",
+    "items": [
+     "Protegir les autoritats de les corporacions locals, i vigilància o custòdia dels seus edificis i instal·lacions.",
+     "Ordenar, senyalitzar i dirigir el trànsit en el nucli urbà, d’acord amb les normes de circulació.",
+     "Instruir atestats per accidents de circulació dins del nucli urbà.",
+     "Policia administrativa (ordenances, bans i disposicions municipals).",
+     "Participar en les funcions de Policia Judicial.",
+     "Prestar auxili en accidents, catàstrofes o calamitats públiques i en plans de Protecció Civil.",
+     "Diligències de prevenció i actuacions per evitar actes delictius (Juntes de Seguretat).",
+     "Vigilar espais públics i col·laborar amb altres cossos de seguretat quan siguin requerits.",
+     "Cooperar en la resolució de conflictes privats quan siguin requerits."
+    ]
+   },
+   {
+    "id": "transit",
+    "summary": "Trànsit i DGT",
+    "kind": "rich",
+    "paragraphs": [
+     "Controls periòdics de trànsit per verificar:"
+    ],
+    "bullets": [
+     "SOA (assegurança obligatòria)",
+     "Permís de conducció",
+     "ITV",
+     "Dispositius obligatoris (cinturó, etc.)"
+    ],
+    "note": "Conveni amb la DGT per consultar dades de vehicles (titular, assegurança, baixes, domicili…)."
+   },
+   {
+    "id": "serveis",
+    "summary": "Serveis al ciutadà",
+    "kind": "cards",
+    "cards": [
+     {
+      "title": "Objectes perduts",
+      "body": "Objectes de la via pública. Publicació cada 15 dies al Facebook.\nHorari: dl.–dv. 08:00–14:00 h a les dependències."
+     },
+     {
+      "title": "Denúncies",
+      "body": "Registre amb el programa DRAG. Atenció 24 hores."
+     },
+     {
+      "title": "Ordenances municipals",
+      "body": "Sancions per OOMM: medi ambient, renous, llicències, horaris de comerços, etc."
+     },
+     {
+      "title": "Dipòsit de vehicles",
+      "body": "Vehicles precintats o retirats amb grua (gual, mal estacionament…)."
+     },
+     {
+      "title": "Immigració",
+      "body": "Reagrupaments familiars, contacte amb el col·lectiu i mediació d’incidències."
+     },
+     {
+      "title": "Guals",
+      "body": "Verificació i informe tècnic per a guals permanents."
+     }
+    ]
+   },
+   {
+    "id": "operativa",
+    "summary": "Activitat operativa",
+    "kind": "cards",
+    "cards": [
+     {
+      "title": "Prevenció",
+      "body": "Patrulles de seguretat ciutadana. Caps de setmana: Crestatx, S’Obac i Son Toni."
+     },
+     {
+      "title": "Molèsties / renous",
+      "body": "Intervenció amb sonòmetre integrador. Cal presentar denúncia prèvia."
+     },
+     {
+      "title": "Animals de companyia",
+      "body": "Conveni amb Natura Park per a animals abandonats sense xip. Publicació al Facebook."
+     }
+    ]
+   }
+  ]
+ },
+ "footer": {
+  "line": "Policia Local de Sa Pobla · Ajuntament de Sa Pobla",
+  "meta": "Plaça del Tren · 971 86 22 86 · policialocal@sapobla.cat"
+ }
+}

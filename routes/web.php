@@ -18,8 +18,13 @@ use App\Http\Controllers\PrioridadController;
 use App\Http\Controllers\TurnoEspecificoController;
 use App\Http\Controllers\ProlongacionController;
 use App\Http\Controllers\TurnoExtraController;
+use App\Http\Controllers\WebController;
 use App\Http\Controllers\VacacionesController;
 use Illuminate\Support\Facades\Route;
+
+// Web pública (portada). Con sesión iniciada, «/» lleva al inicio de la intranet.
+Route::get('/', fn () => auth()->check() ? redirect('/inicio') : app(WebController::class)->home(app(\App\Support\AppState::class)));
+Route::get('/web', [WebController::class, 'home'])->name('web.home');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
@@ -27,7 +32,6 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    Route::redirect('/', '/inicio');
     Route::get('/inicio', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/cuadrante', [CuadranteController::class, 'mensual'])->name('cuadrante');
 
@@ -170,6 +174,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('rol:admin')->group(function () {
         Route::get('/configuraciones', [ConfiguracionController::class, 'index'])->name('configuraciones');
         Route::get('/auditoria', [AuditoriaController::class, 'index'])->name('auditoria');
+        Route::get('/configuracion-web', [WebController::class, 'edit'])->name('web.edit');
+        Route::post('/configuracion-web', [WebController::class, 'update'])->name('web.update');
         Route::post('/configuraciones', [ConfiguracionController::class, 'guardar'])->name('configuraciones.guardar');
         Route::post('/configuraciones/probar-telegram', [ConfiguracionController::class, 'probarTelegram'])->middleware('throttle:5,1')->name('configuraciones.probarTelegram');
     });
