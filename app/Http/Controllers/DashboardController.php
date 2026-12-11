@@ -42,13 +42,20 @@ class DashboardController extends Controller
         $admin = $user->isAdmin();
         $supervisor = $user->isSupervisor();
 
-        $boton = function (string $id, string $clase = 'btn-secondary') use ($state) {
-            if (! $state->moduloVisible($id)) {
+        $pendientes = rescue(fn () => app(\App\Services\PendientesService::class)->items($user), [], true);
+        $porTipo = collect($pendientes)->countBy('tipo')->all();
+        $claveTipo = ['ap' => 'ap', 'bajas' => 'bajas', 'compensacion' => 'compensacion', 'vacaciones' => 'vacaciones', 'cambios' => 'cambios',
+            'prolongacion' => 'prolongacion', 'turnosEspecificos' => 'turnos-especificos'];
+        // El menú de gestión (solo admin/mando) se ve siempre: ocultarlo dejaría al admin sin acceso.
+        $siempre = ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios'];
+        $boton = function (string $id, string $clase = 'btn-secondary') use ($state, $siempre, $porTipo, $claveTipo) {
+            if (! in_array($id, $siempre, true) && ! $state->moduloVisible($id)) {
                 return null;
             }
+            $n = $porTipo[$claveTipo[$id] ?? ''] ?? 0;
 
             return [
-                'label' => AppState::MODULOS[$id][0],
+                'label' => AppState::MODULOS[$id][0].($n ? " ({$n})" : ''),
                 'href' => self::href($id),
                 'clase' => $clase,
                 'migrado' => isset(self::MIGRADOS[$id]),
@@ -87,7 +94,7 @@ class DashboardController extends Controller
             'usuario' => array_values($usuario),
             'supervisor' => array_values($supervisorSecciones),
             'adminSecciones' => array_values($adminSecciones),
-            'pendientes' => rescue(fn () => app(\App\Services\PendientesService::class)->items($user), [], true),
+            'pendientes' => $pendientes,
         ]);
     }
 
