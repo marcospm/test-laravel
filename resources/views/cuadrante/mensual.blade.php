@@ -4,6 +4,7 @@
 
 @php
     $uid = (int) $user->id;
+    $esAdmin = $user->isAdmin();
     $hayGrupo = collect($vista['filas'])->contains(fn ($f) => $f['grupoId'] !== null);
     $ultimoGrupo = false;
 @endphp
@@ -66,9 +67,9 @@
                             <td data-day="{{ $col['day'] }}" class="col-celda celda-vacia">—</td>
                         @else
                             <td data-day="{{ $col['day'] }}"
-                                class="col-celda {{ $celda['clase'] }}{{ count($celda['partes'] ?? []) > 1 ? ' is-combo' : '' }}"
+                                class="col-celda {{ $celda['clase'] }}{{ count($celda['partes'] ?? []) > 1 ? ' is-combo' : '' }}{{ ! empty($celda['manual']) ? ' celda-ajuste-manual' : '' }}"
                                 @if ($estilo = \App\Support\CuadranteMensual::estiloCombo($celda)) style="{{ $estilo }}" @endif
-                                title="{{ $celda['title'] }}">{{ $celda['codigo'] }}</td>
+                                title="{{ $celda['title'] }}">@if ($esAdmin)<a href="{{ route('cuadrantes.ajuste', ['policia' => $fila['policiaId'], 'fecha' => $col['fecha']]) }}" style="color:inherit;text-decoration:none;display:block">{{ $celda['codigo'] }}</a>@else{{ $celda['codigo'] }}@endif</td>
                         @endif
                     @endforeach
                 </tr>

@@ -23,6 +23,7 @@ class DashboardController extends Controller
         'hojasHorasExtra' => ['hojas.index', []],
         'especialidades' => ['especialidades.index', []],
         'policias' => ['policias.index', []],
+        'cuadrantes' => ['cuadrantes.admin', []],
         'prioridadExtra' => ['prioridad.index', []],
         'historialCambios' => ['cambios.historial', []],
     ];

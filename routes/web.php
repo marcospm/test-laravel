@@ -5,6 +5,7 @@ use App\Http\Controllers\BajaController;
 use App\Http\Controllers\CambioController;
 use App\Http\Controllers\CompensacionController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\CuadranteAdminController;
 use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PerfilController;
@@ -152,6 +153,16 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/tutor/{periodo}/quitar', 'tutorQuitar')->whereNumber(['id', 'periodo'])->name('tutorQuitar');
     });
     Route::post('/impersonacion/salir', [PoliciaAdminController::class, 'dejarImpersonar'])->name('impersonacion.salir');
+
+    // Cuadrantes (solo admin)
+    Route::prefix('cuadrantes')->name('cuadrantes.')->middleware('rol:admin')->controller(CuadranteAdminController::class)->group(function () {
+        Route::get('/', 'index')->name('admin');
+        Route::post('/generar', 'generar')->name('generar');
+        Route::post('/eliminar', 'eliminar')->name('eliminar');
+        Route::get('/ajuste', 'ajuste')->name('ajuste');
+        Route::post('/ajuste', 'aplicarAjuste')->name('aplicarAjuste');
+        Route::post('/ajuste/quitar', 'quitarAjuste')->name('quitarAjuste');
+    });
 
     Route::get('/modulo/{modulo}', [DashboardController::class, 'pendiente'])->name('modulo.pendiente');
 

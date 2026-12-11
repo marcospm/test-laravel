@@ -84,4 +84,23 @@ class AppState
 
         return in_array($id, self::VISIBLES_DEFECTO, true);
     }
+
+    /**
+     * Modifica el payload con la fila bloqueada (evita pisar cambios simultáneos). $fn recibe el payload
+     * por referencia. Se ejecuta como el usuario: la base de datos solo deja cambiar meta.rules al admin.
+     */
+    public function actualizar(\App\Models\Policia $u, callable $fn): array
+    {
+        $nuevo = ComoUsuario::run($u, function () use ($fn) {
+            $raw = DB::table('cuadrante_app_state')->where('id', 1)->lockForUpdate()->value('payload');
+            $payload = is_string($raw) ? (json_decode($raw, true) ?: []) : (array) $raw;
+            $fn($payload);
+            DB::table('cuadrante_app_state')->where('id', 1)->update(['payload' => json_encode($payload, JSON_UNESCAPED_UNICODE)]);
+
+            return $payload;
+        });
+        $this->payload = $nuevo;
+
+        return $nuevo;
+    }
 }

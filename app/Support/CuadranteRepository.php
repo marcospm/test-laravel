@@ -69,6 +69,7 @@ class CuadranteRepository
 
         $vista = CuadranteMensual::build($year, $month, $hoy, $dias, $ausencias, $caps, $this->ordenMiembros());
         $vista['ultimaActualizacion'] = $ultima;
+        $this->marcarTutorYAjustes($vista, $mesInicio, $mesFin);
 
         return $vista;
     }
@@ -92,5 +93,49 @@ class CuadranteRepository
         }
 
         return $orden;
+    }
+
+    /**
+     * Policía tutor («PT» sobre turnos y libres, no sobre ausencias) y marca de los días ajustados a mano.
+     */
+    private function marcarTutorYAjustes(array &$vista, string $ini, string $fin): void
+    {
+        $tutor = [];
+        try {
+            foreach (DB::table('app_policia_tutor')->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->get() as $t) {
+                $tutor[(int) $t->policia_id][] = $t;
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+        $ajustes = [];
+        try {
+            $raw = DB::table('cuadrante_app_state')->where('id', 1)->value('payload');
+            $ajustes = (array) ((is_string($raw) ? json_decode($raw, true) : (array) $raw)['meta']['ajustesManuales'] ?? []);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+        $mes = substr($ini, 0, 8);
+        foreach ($vista['filas'] as &$fila) {
+            $pid = (int) $fila['policiaId'];
+            foreach ($fila['celdas'] as $day => &$c) {
+                if (! $c) {
+                    continue;
+                }
+                $f = $mes.sprintf('%02d', $day);
+                foreach ($tutor[$pid] ?? [] as $t) {
+                    if ($f >= substr($t->fecha_inicio, 0, 10) && $f <= substr($t->fecha_fin, 0, 10)
+                        && ! in_array($c['clase'], ['celda-ap', 'celda-compensacion', 'celda-baja', 'celda-vacaciones'], true)) {
+                        $c = ['codigo' => 'PT', 'clase' => 'celda-tutor', 'title' => "Policía tutor {$t->hora_inicio}–{$t->hora_fin}"];
+                    }
+                }
+                if (isset($ajustes["{$pid}|{$f}"])) {
+                    $c['manual'] = true;
+                    $c['title'] = ($c['title'] ?? '').' · Ajuste manual'.(! empty($ajustes["{$pid}|{$f}"]['motivo']) ? ': '.$ajustes["{$pid}|{$f}"]['motivo'] : '');
+                }
+            }
+            unset($c);
+        }
+        unset($fila);
     }
 }
