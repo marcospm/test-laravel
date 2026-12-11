@@ -20,9 +20,6 @@ class MaterialService
         'armamento' => ['tabla' => 'app_solicitudes_armamento', 'rol' => 'ROLE_RESPONSABLE_ARMAMENTO', 'nombre' => 'armamento', 'talla' => false],
     ];
 
-    private const VESTUARIO = ['calcons_estiu' => "Calçons d'estiu", 'calcons_hivern' => "Calçons d'hivern", 'anorak' => 'Anorak', 'xabusquero' => 'Xabusquero',
-        'polo_mc' => 'Polo M/C', 'polo_entretemps' => 'Polo entretemps', 'polo_hivern' => "Polo d'hivern", 'botes' => 'Botes', 'gorra' => 'Gorra'];
-
     public function __construct(private AppState $state, private Ausencias $ausencias, private Avisos $avisos) {}
 
     private static function cfg(string $tipo): array
@@ -33,20 +30,14 @@ class MaterialService
     /** Catálogo activo: valor => [etiqueta, requiereDetalle]. Siempre incluye «Otro» con descripción. */
     public function catalogo(string $tipo): array
     {
-        $arts = $this->state->rules()[$tipo]['articulos'] ?? null;
+        self::cfg($tipo);
         $out = [];
-        if (is_array($arts) && $arts) {
-            foreach (collect($arts)->sortBy('orden') as $a) {
-                if (($a['activo'] ?? true) !== false && ! empty($a['value'])) {
-                    $out[$a['value']] = [$a['label'] ?? $a['value'], ($a['requiereDetalle'] ?? false) === true];
-                }
-            }
-        } elseif ($tipo === 'vestuario') {
-            foreach (self::VESTUARIO as $k => $l) {
-                $out[$k] = [$l, false];
+        // Mismo catálogo que edita Configuraciones (por defecto: prendas de vestuario; armamento vacío).
+        foreach (\App\Http\Controllers\ConfiguracionController::articulos($this->state->rules(), $tipo) as $a) {
+            if ($a['activo']) {
+                $out[$a['value']] = [$a['label'], $a['requiereDetalle']];
             }
         }
-        $out['altre'] ??= [$tipo === 'vestuario' ? 'Altre uniformitat' : 'Otro material', true];
 
         return $out;
     }

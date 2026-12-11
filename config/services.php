@@ -49,4 +49,7 @@ return [
         'bucket_ordenes' => env('SUPABASE_BUCKET_ORDENES', 'ordenes-servicio'),
     ],
 
+    // PIN extra para entrar en Configuraciones y Configuración web (vacío = sin PIN).
+    'configuraciones_pin' => env('CONFIGURACIONES_PIN', ''),
+
 ];

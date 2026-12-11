@@ -253,12 +253,13 @@ Route::middleware('auth')->group(function () {
 
     // Configuraciones (solo admin)
     Route::middleware('rol:admin')->group(function () {
-        Route::get('/configuraciones', [ConfiguracionController::class, 'index'])->name('configuraciones');
+        Route::match(['get', 'post'], '/configuraciones/pin', fn () => redirect()->route('configuraciones'))->middleware('pin.config')->name('configuraciones.pin');
+        Route::get('/configuraciones', [ConfiguracionController::class, 'index'])->middleware('pin.config')->name('configuraciones');
         Route::get('/auditoria', [AuditoriaController::class, 'index'])->name('auditoria');
-        Route::get('/configuracion-web', [WebController::class, 'edit'])->name('web.edit');
-        Route::post('/configuracion-web', [WebController::class, 'update'])->name('web.update');
-        Route::post('/configuraciones', [ConfiguracionController::class, 'guardar'])->name('configuraciones.guardar');
-        Route::post('/configuraciones/probar-telegram', [ConfiguracionController::class, 'probarTelegram'])->middleware('throttle:5,1')->name('configuraciones.probarTelegram');
+        Route::get('/configuracion-web', [WebController::class, 'edit'])->middleware('pin.config')->name('web.edit');
+        Route::post('/configuracion-web', [WebController::class, 'update'])->middleware('pin.config')->name('web.update');
+        Route::post('/configuraciones', [ConfiguracionController::class, 'guardar'])->middleware('pin.config')->name('configuraciones.guardar');
+        Route::post('/configuraciones/probar-telegram', [ConfiguracionController::class, 'probarTelegram'])->middleware(['throttle:5,1', 'pin.config'])->name('configuraciones.probarTelegram');
     });
 
     Route::get('/modulo/{modulo}', [DashboardController::class, 'pendiente'])->name('modulo.pendiente');

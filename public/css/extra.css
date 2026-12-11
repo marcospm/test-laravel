@@ -3383,3 +3383,39 @@ a.nav-user-link:focus {
 @media (max-width: 640px) {
   .fds-preview-wrap { padding: 0.5rem; max-height: none; }
 }
+
+/* ——— Configuraciones (igual que la app anterior) ——— */
+.config-toggle { display: flex; align-items: flex-start; gap: .85rem; cursor: pointer; user-select: none; position: relative; }
+.config-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+.config-toggle-ui { flex-shrink: 0; width: 2.75rem; height: 1.5rem; margin-top: .15rem; border-radius: 999px; background: #cbd5e1; position: relative; transition: background .15s ease; }
+.config-toggle-ui::after { content: ''; position: absolute; top: .15rem; left: .15rem; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s ease; }
+.config-toggle input:checked + .config-toggle-ui { background: var(--color-primary, #1e40af); }
+.config-toggle input:checked + .config-toggle-ui::after { transform: translateX(1.25rem); }
+.config-toggle input:focus-visible + .config-toggle-ui { outline: 2px solid var(--color-primary, #1e40af); outline-offset: 2px; }
+.config-toggle-text { display: flex; flex-direction: column; gap: .15rem; }
+.config-toggle-text strong { font-size: 1rem; }
+.config-pin-gate { max-width: 420px; margin: 1.5rem auto 0; }
+.dashboard-toggles { display: grid; gap: .85rem 1.25rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.cuota-limits-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.cuota-year-box { margin-top: .95rem; padding-top: .85rem; border-top: 1px dashed var(--color-border, #e5e7eb); }
+.cuota-year-title { margin: 0 0 .2rem; font-weight: 800; font-size: .92rem; }
+.config-section { overflow: hidden; }
+.config-section > .config-section-summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; cursor: pointer; list-style: none; user-select: none; }
+.config-section > .config-section-summary::-webkit-details-marker { display: none; }
+.config-section-title { font-size: 1.1rem; font-weight: 700; color: var(--color-text, #1f2937); }
+.config-section-chevron { flex-shrink: 0; width: .55rem; height: .55rem; border-right: 2px solid var(--color-text-light, #6b7280); border-bottom: 2px solid var(--color-text-light, #6b7280); transform: rotate(45deg); transition: transform .2s ease; margin-top: -.2rem; }
+.config-section[open] > .config-section-summary .config-section-chevron { transform: rotate(225deg); margin-top: .2rem; }
+.config-section[open] > .config-section-summary { border-bottom: 1px solid var(--color-border, #e5e7eb); }
+.config-section-body { padding-top: 1rem; }
+.cfg-list-filter { margin: 0 0 .65rem; }
+.cfg-people-list { display: grid; gap: .35rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); max-height: 22rem; overflow: auto; }
+.cfg-people-list label { display: flex; gap: .65rem; align-items: flex-start; min-height: 2.5rem; padding: .35rem .15rem; }
+.cfg-people-list input[type="checkbox"] { width: 1.15rem; height: 1.15rem; margin-top: .15rem; flex-shrink: 0; }
+.dia-especial-row { display: grid; gap: .5rem; grid-template-columns: minmax(9rem, 11rem) minmax(8rem, 9rem) minmax(0, 1fr) auto; align-items: end; margin-bottom: .5rem; }
+@media (max-width: 768px) {
+  #form-reglas > .form-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  #form-reglas > .form-actions > .btn-admin, #form-reglas > .form-actions > a.btn { grid-column: 1 / -1; }
+  .dia-especial-row { grid-template-columns: 1fr 1fr; }
+  .dia-especial-row .de-etiqueta, .dia-especial-row .de-quitar { grid-column: 1 / -1; }
+  .dia-especial-row .de-quitar { width: 100%; }
+}
