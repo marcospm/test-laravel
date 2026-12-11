@@ -50,6 +50,13 @@ class PerfilController extends Controller
         if (! $user->telegram_chat_id) {
             return back()->withErrors(['telegram' => 'Guarda primero tu chat ID.']);
         }
+        $tg = app(\App\Support\Reglas::class)->telegram();
+        if (! $tg['enabled']) {
+            return back()->withErrors(['telegram' => 'Los avisos de Telegram están desactivados en Configuraciones: no se envía nada.']);
+        }
+        if ($tg['redirectAll']) {
+            return back()->withErrors(['telegram' => 'Telegram está en modo prueba (todo se redirige a un chat): no se envía a tu chat.']);
+        }
 
         try {
             $res = Http::timeout(10)->post("https://api.telegram.org/bot{$token}/sendMessage", [
