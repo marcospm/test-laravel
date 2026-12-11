@@ -3426,3 +3426,9 @@ a.nav-user-link:focus {
   .table-policia td.actions { display: table-cell; width: 6.8rem; }
   .table-policia td.actions .btn { display: block; width: 100%; text-align: center; margin: 0 0 .25rem; }
 }
+
+/* Fila propia en prioridad: la marca azul solo a la izquierda de la fila */
+@media (min-width: 769px) {
+  .balance-row-mia td { box-shadow: none; }
+  .balance-row-mia td:first-child { box-shadow: inset 3px 0 0 #2563eb; }
+}
