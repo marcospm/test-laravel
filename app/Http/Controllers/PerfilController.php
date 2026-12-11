@@ -115,8 +115,9 @@ class PerfilController extends Controller
     private function actualizarPolicia(Request $request, array $cambios): void
     {
         $user = $request->user();
+        // Como el propio agente (RLS: puede guardar su ficha si no cambia roles).
         // rev y actualizado_en los pone el trigger app_bump_rev de la base.
-        DB::table('policias')->where('id', $user->id)->update($cambios);
+        \App\Support\ComoUsuario::run($user, fn () => DB::table('policias')->where('id', $user->id)->update($cambios));
         foreach ($cambios as $k => $v) {
             $user->setAttribute($k, $v);
         }

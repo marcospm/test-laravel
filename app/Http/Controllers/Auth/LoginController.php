@@ -49,6 +49,12 @@ class LoginController extends Controller
         Auth::login($policia);
         $request->session()->regenerate();
 
+        try {
+            \App\Support\ComoUsuario::run($policia, fn () => DB::table('policias')->where('id', $policia->id)->update(['ultimo_login' => now()]));
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return redirect()->intended(route('dashboard'));
     }
 
