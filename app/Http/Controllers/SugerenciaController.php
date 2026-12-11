@@ -38,6 +38,7 @@ class SugerenciaController extends Controller
 
     public function show(Request $request, int $id)
     {
+        SugerenciaService::asegurarEditadoEn();
         $s = DB::table(SugerenciaService::TABLA)->where('id', $id)->first() ?? abort(404);
         abort_unless($this->svc->puedeVer($s, $request->user()), 403);
         $this->svc->marcarLeida($request->user(), $s);

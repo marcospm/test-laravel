@@ -9,7 +9,7 @@
     <h1>Sugerencia</h1>
     <div class="card"><div class="card-body">
         <p class="text-muted">De: {{ $svc->autorVisible($s, auth()->user()) ? 'Nº '.($nums[$s->autor_id] ?? '?') : 'Anónimo' }}{{ \App\Services\SugerenciaService::anonima($s) && $mia ? ' (enviada como anónima)' : '' }}
-            · {{ (new DateTimeImmutable($s->creado_en))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y H:i') }}@if ($s->editado_en) · editada @endif</p>
+            · {{ (new DateTimeImmutable($s->creado_en))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y H:i') }}@if ($s->editado_en ?? null) · editada @endif</p>
         <p style="white-space:pre-wrap">{{ $s->mensaje }}</p>
         @if ($mia)
             @php $leidas = collect(\App\Services\SugerenciaService::json($s->lecturas))->reject(fn ($v, $k) => str_starts_with((string) $k, '__'))->count(); @endphp
