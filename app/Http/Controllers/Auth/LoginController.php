@@ -56,7 +56,8 @@ class LoginController extends Controller
             report($e);
         }
 
-        return redirect()->intended(route('dashboard'));
+        // Al entrar se ve el cuadrante propio; si venía de un enlace concreto, vuelve a él.
+        return redirect()->intended(route('cuadrante', ['mine' => 1]));
     }
 
     public function logout(Request $request)
