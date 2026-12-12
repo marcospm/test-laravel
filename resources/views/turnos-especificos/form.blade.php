@@ -4,7 +4,7 @@
     $titulo = ['nuevo' => 'Reportar horas de especialidad', 'asignar' => 'Asignar turno específico', 'editar' => 'Editar turno específico'][$modo];
     $accion = ['nuevo' => route('turnos-especificos.store'), 'asignar' => route('turnos-especificos.asignar'), 'editar' => $s ? route('turnos-especificos.update', $s->id) : ''][$modo];
     $min = $s ? (int) $s->minutos : null;
-    $cuenta = old('cuenta_para_prioridad', $s ? (bool) $s->cuenta_para_prioridad : true);
+    $cuenta = old('cuenta_para_prioridad', $s ? $s->cuenta_para_prioridad !== false : true);
 @endphp
 
 @section('title', $titulo.' · Policía Local de Sa Pobla')

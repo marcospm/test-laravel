@@ -128,6 +128,13 @@ class ComoUsuario
 
             return 'No tienes permiso para esta acción.';
         }
+        // Errores de estructura (columna o tabla que falta, SQLSTATE 42xxx): no son para el usuario.
+        $estado = $e instanceof QueryException ? (string) ($e->errorInfo[0] ?? $e->getCode()) : '';
+        if (str_starts_with($estado, '42')) {
+            report($e);
+
+            return 'No se pudo guardar por un problema de la base de datos. Avisa al administrador.';
+        }
 
         return $txt ?: 'No se pudo guardar.';
     }

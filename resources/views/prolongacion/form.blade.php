@@ -54,7 +54,7 @@
             </div>
             @if ($modo !== 'nueva')
                 <label class="d-flex gap-2" style="align-items:center;margin-bottom:1rem">
-                    <input type="checkbox" name="cuenta_para_prioridad" value="1" @checked(old('cuenta_para_prioridad', $s ? (bool) $s->cuenta_para_prioridad : true))>
+                    <input type="checkbox" name="cuenta_para_prioridad" value="1" @checked(old('cuenta_para_prioridad', $s ? $s->cuenta_para_prioridad !== false : true))>
                     Cuenta para la prioridad de horas extra
                 </label>
             @endif

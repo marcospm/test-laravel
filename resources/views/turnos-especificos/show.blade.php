@@ -11,7 +11,7 @@
         <p><strong>Duración:</strong> {{ \App\Services\ProlongacionService::duracion((int) $s->minutos) }}</p>
         @if ($s->motivo)<p><strong>Detalle:</strong> {{ $s->motivo }}</p>@endif
         <p><strong>Origen:</strong> {{ $s->origen === 'asignacion' ? 'Asignado por Nº '.($creador?->numero_interno ?: '—') : 'Reportado por el agente' }}</p>
-        <p><strong>Cuenta para horas extra:</strong> {{ $s->cuenta_para_prioridad ? 'Sí' : 'No' }}{{ ! $s->cuenta_para_prioridad && $s->motivo_no_prioridad ? ' · '.$s->motivo_no_prioridad : '' }}</p>
+        <p><strong>Cuenta para horas extra:</strong> {{ $s->cuenta_para_prioridad === false ? 'No' : 'Sí' }}{{ $s->cuenta_para_prioridad === false && ($s->motivo_no_prioridad ?? null) ? ' · '.$s->motivo_no_prioridad : '' }}</p>
         <p><strong>Estado:</strong> @include('partials.estado', ['estado' => $s->estado])</p>
         @if ($s->estado === 'pendiente_aprobacion' && ! $puedeAprobar)
             <p class="text-muted">Pendiente de que la apruebe tu responsable. Tú no puedes aprobar la tuya.</p>
