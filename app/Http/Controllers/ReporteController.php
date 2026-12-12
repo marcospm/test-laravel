@@ -46,7 +46,14 @@ class ReporteController extends Controller
         $mes = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('mes')) ? $request->query('mes') : null;
         $cat = in_array($request->query('cat'), ['Policía', 'Oficial'], true) ? $request->query('cat') : 'all';
         $q = trim((string) $request->query('q'));
+        // Año natural (la prioridad se cuenta por año). Por defecto, el actual; se puede elegir el siguiente o el anterior.
+        $actual = (int) substr(\App\Support\Fechas::hoy(), 0, 4);
+        $anios = [$actual - 1, $actual, $actual + 1];
+        $anio = in_array((int) $request->query('anio'), $anios, true) ? (int) $request->query('anio') : $actual;
+        if ($mes) {
+            $anio = (int) substr($mes, 0, 4);
+        }
 
-        return view('reportes.balance', $this->svc->balance($mes, $q, $cat) + ['mes' => $mes, 'cat' => $cat, 'q' => $q]);
+        return view('reportes.balance', $this->svc->balance($mes, $q, $cat, $anio) + ['mes' => $mes, 'cat' => $cat, 'q' => $q, 'anio' => $anio, 'anios' => array_values(array_unique([...$anios, $anio]))]);
     }
 }

@@ -175,9 +175,10 @@ class ReporteService
     }
 
     /** Balance de servicios: horas por tipo y agente (en el mes, o en el año en curso). */
-    public function balance(?string $mes, string $q = '', string $cat = 'all'): array
+    public function balance(?string $mes, string $q = '', string $cat = 'all', ?int $anio = null): array
     {
-        [$ini, $fin] = $mes ? ["{$mes}-01", date('Y-m-t', strtotime("{$mes}-01"))] : [substr(Fechas::hoy(), 0, 4).'-01-01', substr(Fechas::hoy(), 0, 4).'-12-31'];
+        $anio ??= (int) substr(Fechas::hoy(), 0, 4);
+        [$ini, $fin] = $mes ? ["{$mes}-01", date('Y-m-t', strtotime("{$mes}-01"))] : ["{$anio}-01-01", "{$anio}-12-31"];
         $stats = Prioridad::statsEntre($ini, $fin);
         $pol = Policia::where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->where('activo', true)->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()->all();
         usort($pol, fn ($a, $b) => Prioridad::comparar($a, $b, $stats));
