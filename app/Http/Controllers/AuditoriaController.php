@@ -11,7 +11,7 @@ class AuditoriaController extends Controller
     /** Etiquetas como labelAuditAction del original (+ las acciones nuevas). */
     public const ACCIONES = [
         'create' => 'Crear', 'approve' => 'Aprobar', 'reject' => 'Rechazar', 'cancel' => 'Cancelar', 'accept' => 'Aceptar', 'assign' => 'Asignar',
-        'edit' => 'Editar', 'update' => 'Actualizar', 'enroll' => 'Apuntarse', 'decline' => 'No apuntarse', 'apply' => 'Aplicar',
+        'edit' => 'Editar', 'update' => 'Actualizar', 'insert' => 'Alta', 'delete' => 'Borrado', 'enroll' => 'Apuntarse', 'decline' => 'No apuntarse', 'apply' => 'Aplicar',
         'ajuste_manual' => 'Ajuste manual', 'ajuste_dia' => 'Ajuste manual · Día', 'ajuste_noche' => 'Ajuste manual · Noche', 'ajuste_doble' => 'Ajuste manual · Día y noche',
         'ajuste_libre' => 'Ajuste manual · Libre', 'ajuste_vacaciones' => 'Ajuste manual · Vacaciones', 'ajuste_ap' => 'Ajuste manual · AP', 'ajuste_baja' => 'Ajuste manual · Baja',
         'ajuste_restaurar' => 'Ajuste manual · Restaurar ciclo', 'eliminar_cuadrante_todo' => 'Eliminar cuadrante · Todo el plantel', 'eliminar_cuadrante_grupo' => 'Eliminar cuadrante · Grupo',
