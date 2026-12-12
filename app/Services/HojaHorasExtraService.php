@@ -184,6 +184,10 @@ class HojaHorasExtraService
         $id = ComoUsuario::run($u, function () use ($u, $a, $datos, $enviar) {
             DB::select('select pg_advisory_xact_lock(hashtext(?))', ["hoja|{$a['origen']}|{$a['referencia_id']}|{$u->id}"]);
             $h = $this->hojaDe($a['origen'], $a['referencia_id'], (int) $u->id);
+            // Una hoja ya enviada no se cambia en silencio: corregirla es volver a enviarla (y se revisa otra vez).
+            if (! $enviar && $h && in_array($h->estado, ['enviada', 'procesada'], true)) {
+                throw new ErrorNegocio('Esta hoja ya está enviada. Para corregirla, usa «Guardar y reenviar»: volverá a revisión.');
+            }
             // Reenviar una hoja procesada la devuelve a «enviada» para que se revise de nuevo.
             $fila = ['fecha' => $a['fecha'], 'fecha_fin' => $a['fecha_fin'], 'turno' => $a['turno'], 'municipio' => $a['municipio'], 'hora_inicio' => $a['hora_inicio'],
                 'hora_fin' => $a['hora_fin'], 'motivo_turno' => $a['motivo'], 'datos' => json_encode($datos, JSON_UNESCAPED_UNICODE), 'actualizado_en' => now()];

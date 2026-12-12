@@ -52,7 +52,7 @@ class CuadranteController extends Controller
 
         return response()
             ->view('vista', [
-                'vista' => $repo->vistaMensual($year, $month, $hoy),
+                'vista' => $repo->vistaMensual($year, $month, $hoy, true),
                 'vacantes' => $repo->filasVacantes($year, $month),
                 'opcionesMes' => $this->opcionesMes($year),
                 'dia' => ctype_digit((string) $request->query('dia')) ? (int) $request->query('dia') : null,

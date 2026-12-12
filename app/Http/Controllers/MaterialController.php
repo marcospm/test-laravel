@@ -62,8 +62,11 @@ class MaterialController extends Controller
         $s = DB::table(MaterialService::TIPOS[$t]['tabla'])->where('id', $id)->first() ?? abort(404);
         abort_unless($this->svc->puedeVer($t, $s, $request->user()), 403);
 
+        $u = $request->user();
+        $otro = $this->svc->responsables($t)->contains(fn ($p) => (int) $p->id !== (int) $u->id);
+
         return view('material.show', ['tipo' => $t, 's' => $s, 'agente' => \App\Models\Policia::find($s->solicitante_id),
-            'responsable' => $this->svc->esResponsable($t, $request->user())]);
+            'responsable' => $this->svc->esResponsable($t, $u) && ((int) $s->solicitante_id !== (int) $u->id || ! $otro)]);
     }
 
     public function accion(Request $request, string $tipo, int $id, string $accion)

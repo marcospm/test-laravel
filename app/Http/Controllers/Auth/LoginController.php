@@ -30,7 +30,8 @@ class LoginController extends Controller
         // Acepta "82" o "82@plsapobla.local".
         $usuario = trim(explode('@', $data['username'])[0]);
 
-        $policia = Policia::query()->where('username', $usuario)->first();
+        // Como policiaByUsername() de la app original: sin distinguir mayúsculas.
+        $policia = Policia::query()->whereRaw('lower(username) = ?', [mb_strtolower($usuario)])->orderBy('id')->first();
 
         if (! $policia || $policia->eliminado || $policia->activo === false || ! $policia->auth_user_id) {
             throw $this->credencialesIncorrectas();

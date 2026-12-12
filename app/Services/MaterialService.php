@@ -45,9 +45,11 @@ class MaterialService
     public function responsables(string $tipo): Collection
     {
         $c = self::cfg($tipo);
-        $ids = array_map('intval', (array) ($this->state->rules()[$tipo]['destinatariosIds'] ?? []));
+        // Como idsResponsableMaterial(): la lista de Configuraciones manda; el rol solo cuenta si la lista está vacía.
+        $ids = array_values(array_filter(array_map('intval', (array) ($this->state->rules()[$tipo]['destinatariosIds'] ?? [])), fn ($n) => $n > 0));
 
-        return Policia::query()->get()->filter(fn ($p) => ! $p->eliminado && $p->activo !== false && (in_array($c['rol'], $p->roles(), true) || in_array((int) $p->id, $ids, true)))->values();
+        return Policia::query()->get()->filter(fn ($p) => ! $p->eliminado && $p->activo !== false
+            && ($ids ? in_array((int) $p->id, $ids, true) : in_array($c['rol'], $p->roles(), true)))->values();
     }
 
     public function esResponsable(string $tipo, Policia $u): bool
@@ -136,6 +138,10 @@ class MaterialService
         }
         if (! $this->esResponsable($tipo, $u)) {
             throw new ErrorNegocio("Solo el responsable de {$c['nombre']} puede ".($aprobar ? 'aprobar.' : 'rechazar.'));
+        }
+        // Una petición propia la resuelve otro responsable, si lo hay.
+        if ((int) $s->solicitante_id === (int) $u->id && $this->responsables($tipo)->contains(fn ($p) => (int) $p->id !== (int) $u->id)) {
+            throw new ErrorNegocio("Es tu propia petición: la tiene que resolver otro responsable de {$c['nombre']}.");
         }
         if (! $aprobar && trim((string) $motivo) === '') {
             throw new ErrorNegocio('Indica el motivo del rechazo.');

@@ -163,8 +163,14 @@ class PoliciaAdminController extends Controller
         if ($request->session()->has('impersonador_id')) {
             throw new ErrorNegocio('Vuelve primero a tu cuenta.');
         }
-        DB::table('app_auditoria')->insert(['accion' => 'impersonar', 'actor_id' => $admin->id, 'actor_label' => $admin->nombre ?: $admin->username, 'objetivo_id' => $obj->id,
-            'objetivo_label' => $obj->nombre ?: $obj->username, 'resumen' => ($admin->nombre ?: $admin->username).' entra como '.($obj->nombre ?: $obj->username), 'detalle' => 'Inicio de impersonación (app Laravel).', 'canal' => 'impersonate']);
+        if (self::esCuentaSistema($obj)) {
+            throw new ErrorNegocio('No se puede impersonar la cuenta de sistema.');
+        }
+        // Como la app original: app_impersonar deja la marca en el servidor y la entrada en auditoría.
+        if (! $this->rpcImpersonar($admin, (int) $obj->id, true)) {
+            DB::table('app_auditoria')->insert(['accion' => 'impersonar', 'actor_id' => $admin->id, 'actor_label' => $admin->nombre ?: $admin->username, 'objetivo_id' => $obj->id,
+                'objetivo_label' => $obj->nombre ?: $obj->username, 'resumen' => ($admin->nombre ?: $admin->username).' entra como '.($obj->nombre ?: $obj->username), 'detalle' => 'Inicio de impersonación (app Laravel).', 'canal' => 'impersonate']);
+        }
         Auth::login($obj);
         $request->session()->regenerate();
         $request->session()->put('impersonador_id', (int) $admin->id);
@@ -183,12 +189,35 @@ class PoliciaAdminController extends Controller
             return redirect()->route('login');
         }
         $obj = $request->user();
-        DB::table('app_auditoria')->insert(['accion' => 'dejar_impersonar', 'actor_id' => $admin->id, 'actor_label' => $admin->nombre ?: $admin->username, 'objetivo_id' => $obj?->id,
-            'objetivo_label' => $obj ? ($obj->nombre ?: $obj->username) : null, 'resumen' => ($admin->nombre ?: $admin->username).' deja de actuar como '.($obj ? ($obj->nombre ?: $obj->username) : '—'), 'detalle' => 'Fin de impersonación.', 'canal' => 'impersonate']);
+        if (! $this->rpcImpersonar($admin, (int) $obj?->id, false)) {
+            DB::table('app_auditoria')->insert(['accion' => 'dejar_impersonar', 'actor_id' => $admin->id, 'actor_label' => $admin->nombre ?: $admin->username, 'objetivo_id' => $obj?->id,
+                'objetivo_label' => $obj ? ($obj->nombre ?: $obj->username) : null, 'resumen' => ($admin->nombre ?: $admin->username).' deja de actuar como '.($obj ? ($obj->nombre ?: $obj->username) : '—'), 'detalle' => 'Fin de impersonación.', 'canal' => 'impersonate']);
+        }
         Auth::login($admin);
         $request->session()->regenerate();
 
         return redirect()->route('policias.index')->with('status', 'Has vuelto a tu cuenta.');
+    }
+
+    /** Cuenta técnica «admin» (esCuentaAdminSistema de la app original): no es un agente del plantel. */
+    private static function esCuentaSistema(Policia $p): bool
+    {
+        return strtolower(trim((string) $p->username)) === 'admin' || strtolower(trim((string) $p->nombre)) === 'admin';
+    }
+
+    /**
+     * Llama a app_impersonar como el administrador. Devuelve false si la base no tiene la función
+     * (entonces se audita a mano); los rechazos de la función se enseñan al usuario.
+     */
+    private function rpcImpersonar(Policia $admin, int $objetivo, bool $iniciar): bool
+    {
+        $existe = rescue(fn () => (bool) DB::selectOne("select to_regprocedure('public.app_impersonar(bigint, boolean)') is not null as hay")->hay, false, false);
+        if (! $existe || ! $admin->auth_user_id || ! \App\Support\ComoUsuario::hayTablaImpersonacion()) {
+            return false;
+        }
+        \App\Support\ComoUsuario::run($admin, fn () => DB::select('select public.app_impersonar(?, ?)', [$objetivo, $iniciar]));
+
+        return true;
     }
 
     public function tutorCrear(Request $request, int $id, \App\Services\PoliciaTutorService $tutor)

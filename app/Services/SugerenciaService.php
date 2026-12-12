@@ -129,6 +129,10 @@ class SugerenciaService
         }
         $hecho = true;
         try {
+            // Mirar antes: ALTER TABLE bloquea la tabla aunque la columna ya exista.
+            if (DB::table('information_schema.columns')->where('table_schema', 'public')->where('table_name', self::TABLA)->where('column_name', 'editado_en')->exists()) {
+                return;
+            }
             DB::statement('ALTER TABLE public.app_sugerencias ADD COLUMN IF NOT EXISTS editado_en timestamptz');
         } catch (Throwable) {
             // Sin permiso de esquema la ficha sigue abriéndose; «editada» solo sale si la columna ya existe.

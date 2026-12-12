@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Policia;
 use Closure;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -13,6 +14,11 @@ use Throwable;
  * rol `authenticated` y auth.uid() = policias.auth_user_id. Así se aplican las mismas
  * políticas RLS y las funciones SQL (app_resolver_ausencia…) saben quién actúa.
  * Todo va en una transacción; al terminar, la conexión vuelve a su rol normal.
+ *
+ * Impersonación (como en la app original): la sesión de base de datos sigue siendo la del
+ * administrador (auth.uid() = admin) y app_impersonacion dice a quién representa. Así
+ * current_policia_id() es el agente, auth_policia_id() el administrador, y la auditoría
+ * de cada cambio guarda quién lo hizo de verdad y a nombre de quién.
  */
 class ComoUsuario
 {
@@ -29,13 +35,15 @@ class ComoUsuario
 
     public static function run(Policia $user, Closure $fn, bool $privilegiado = false): mixed
     {
-        if (! $user->auth_user_id) {
+        $admin = self::impersonador($user);
+        $sub = (string) ($admin?->auth_user_id ?: $user->auth_user_id);
+        if ($sub === '') {
             throw new ErrorNegocio('Tu usuario no está enlazado con Supabase Authentication.');
         }
 
         try {
-            return DB::transaction(function () use ($user, $fn, $privilegiado) {
-                $sub = (string) $user->auth_user_id;
+            return DB::transaction(function () use ($user, $fn, $privilegiado, $admin, $sub) {
+                self::marcarImpersonacion($user, $admin);
                 $claims = json_encode(['sub' => $sub, 'role' => 'authenticated']);
                 DB::select(
                     "select set_config('request.jwt.claims', ?, true), set_config('request.jwt.claim.sub', ?, true), set_config('request.jwt.claim.role', 'authenticated', true)",
@@ -50,6 +58,60 @@ class ComoUsuario
         } catch (QueryException $e) {
             throw new ErrorNegocio(self::mensaje($e), previous: $e);
         }
+    }
+
+    /**
+     * Administrador que está actuando como $user en esta sesión (o null).
+     * Solo cuenta si $user es el usuario de la sesión y el administrador sigue activo.
+     */
+    public static function impersonador(Policia $user): ?Policia
+    {
+        try {
+            if (! app()->bound('request') || ! request()->hasSession() || (int) Auth::id() !== (int) $user->id) {
+                return null;
+            }
+            $id = (int) request()->session()->get('impersonador_id', 0);
+        } catch (Throwable) {
+            return null;
+        }
+        if (! $id || $id === (int) $user->id || ! self::hayTablaImpersonacion()) {
+            return null;
+        }
+        $admin = Policia::find($id);
+
+        return $admin && $admin->isAdmin() && ! $admin->eliminado && $admin->activo !== false && $admin->auth_user_id ? $admin : null;
+    }
+
+    /**
+     * Deja app_impersonacion como corresponde antes de cambiar de rol:
+     * con impersonación, la fila del administrador apunta al agente; sin ella, un administrador
+     * no arrastra una impersonación vieja (si no, sus acciones quedarían a nombre de otro).
+     */
+    private static function marcarImpersonacion(Policia $user, ?Policia $admin): void
+    {
+        if (! self::hayTablaImpersonacion()) {
+            return;
+        }
+        if ($admin) {
+            $ok = DB::table('app_impersonacion')->where('auth_user_id', $admin->auth_user_id)
+                ->where('objetivo_id', $user->id)->where('admin_policia_id', $admin->id)->exists();
+            if (! $ok) {
+                DB::statement(
+                    'insert into public.app_impersonacion (auth_user_id, admin_policia_id, objetivo_id) values (?, ?, ?)
+                     on conflict (auth_user_id) do update set objetivo_id = excluded.objetivo_id, admin_policia_id = excluded.admin_policia_id, iniciado_en = now()',
+                    [$admin->auth_user_id, $admin->id, $user->id],
+                );
+            }
+        } elseif ($user->auth_user_id && $user->isAdmin()) {
+            DB::table('app_impersonacion')->where('auth_user_id', $user->auth_user_id)->delete();
+        }
+    }
+
+    public static function hayTablaImpersonacion(): bool
+    {
+        static $hay = null;
+
+        return $hay ??= (bool) rescue(fn () => DB::selectOne("select to_regclass('public.app_impersonacion') is not null as hay")->hay, false, false);
     }
 
     /** Texto del RAISE EXCEPTION de Postgres, sin detalles técnicos. */

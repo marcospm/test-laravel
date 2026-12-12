@@ -93,6 +93,9 @@ class PerfilController extends Controller
     /** Cambia la contraseña de Supabase Auth (la misma con la que se entra en la app original). */
     public function password(Request $request)
     {
+        if ($request->session()->has('impersonador_id')) {
+            return back()->withErrors(['actual' => 'Sal de la impersonación antes de cambiar la contraseña.']);
+        }
         $data = $request->validate([
             'actual' => ['required', 'string'],
             'nueva' => ['required', 'string', 'min:8', 'max:72', 'same:nueva2', 'different:actual'],

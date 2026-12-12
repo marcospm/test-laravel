@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -25,7 +26,14 @@ class PinConfiguracion
             return $next($request);
         }
         if ($request->isMethod('post') && $request->has('config_pin')) {
+            // Pocos intentos por minuto, venga el PIN por la ruta que venga.
+            $clave = 'config-pin:'.($request->user()?->id ?? $request->ip());
+            if (RateLimiter::tooManyAttempts($clave, 5)) {
+                return back()->withErrors(['pin' => 'Demasiados intentos. Espera '.RateLimiter::availableIn($clave).' segundos.']);
+            }
+            RateLimiter::hit($clave, 60);
             if (hash_equals($pin, trim((string) $request->input('config_pin')))) {
+                RateLimiter::clear($clave);
                 $request->session()->put('config_pin_hasta', time() + self::MINUTOS * 60);
 
                 $volver = (string) $request->input('volver');

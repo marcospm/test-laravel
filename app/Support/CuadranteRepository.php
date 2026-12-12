@@ -10,7 +10,8 @@ use Throwable;
  */
 class CuadranteRepository
 {
-    public function vistaMensual(int $year, int $month, string $hoy): array
+    /** $publica: consulta sin sesión (vista.html): sin nombres ni motivos, solo números y turnos. */
+    public function vistaMensual(int $year, int $month, string $hoy, bool $publica = false): array
     {
         $nDays = (int) date('t', mktime(0, 0, 0, $month, 1, $year));
         $mesInicio = sprintf('%04d-%02d-01', $year, $month);
@@ -60,7 +61,7 @@ class CuadranteRepository
             ->get(['id as policia_id', 'numero_interno', 'nombre', 'username'])
             // Fuera la cuenta técnica "admin" (esCuentaAdminSistema en la app original).
             ->reject(fn ($r) => strtolower(trim((string) $r->username)) === 'admin' || strtolower(trim((string) $r->nombre)) === 'admin')
-            ->map(fn ($r) => (array) $r)
+            ->map(fn ($r) => $publica ? ['nombre' => null, 'username' => null] + (array) $r : (array) $r)
             ->values()
             ->all();
 
@@ -70,7 +71,7 @@ class CuadranteRepository
 
         $vista = CuadranteMensual::build($year, $month, $hoy, $dias, $ausencias, $caps, $this->ordenMiembros());
         $vista['ultimaActualizacion'] = $ultima;
-        $this->marcarTutorYAjustes($vista, $mesInicio, $mesFin);
+        $this->marcarTutorYAjustes($vista, $mesInicio, $mesFin, $publica);
         $this->marcarDotacion($vista, $dias, $ausencias, $mesInicio, $mesFin);
 
         return $vista;
@@ -139,7 +140,7 @@ class CuadranteRepository
     /**
      * Policía tutor («PT» sobre turnos y libres, no sobre ausencias) y marca de los días ajustados a mano.
      */
-    private function marcarTutorYAjustes(array &$vista, string $ini, string $fin): void
+    private function marcarTutorYAjustes(array &$vista, string $ini, string $fin, bool $publica = false): void
     {
         $tutor = [];
         try {
@@ -170,7 +171,7 @@ class CuadranteRepository
                         $c = ['codigo' => 'PT', 'clase' => 'celda-tutor', 'title' => "Policía tutor {$t->hora_inicio}–{$t->hora_fin}"];
                     }
                 }
-                if (isset($ajustes["{$pid}|{$f}"])) {
+                if (isset($ajustes["{$pid}|{$f}"]) && ! $publica) {
                     $c['manual'] = true;
                     $c['title'] = ($c['title'] ?? '').' · Ajuste manual'.(! empty($ajustes["{$pid}|{$f}"]['motivo']) ? ': '.$ajustes["{$pid}|{$f}"]['motivo'] : '');
                 }

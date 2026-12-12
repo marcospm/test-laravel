@@ -93,7 +93,7 @@
                 </tr>
                 @foreach ($vista['caps'] as $cap)
                     <tr class="fila-cap" data-policia="{{ $cap['policia_id'] }}" data-grupo="cap">
-                        <td class="col-agente" title="Cap de Policia">{{ $cap['numero_interno'] ?: ($cap['nombre'] ?: 'CP') }}</td>
+                        <td class="col-agente" title="Cap de Policia">{{ $cap['numero_interno'] ?: 'CP' }}</td>
                         @foreach ($vista['columnas'] as $col)
                             <td data-day="{{ $col['day'] }}" class="col-celda celda-cap" title="Cap de Policia">CP</td>
                         @endforeach
