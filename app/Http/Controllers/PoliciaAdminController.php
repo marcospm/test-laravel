@@ -181,7 +181,11 @@ class PoliciaAdminController extends Controller
     public function dejarImpersonar(Request $request)
     {
         $adminId = (int) $request->session()->pull('impersonador_id');
-        $admin = $adminId ? Policia::find($adminId) : null;
+        if (! $adminId) {
+            // Ya no se está actuando como otro (p. ej. doble clic en «Volver a mi cuenta»): no se cierra la sesión.
+            return redirect()->route('dashboard');
+        }
+        $admin = Policia::find($adminId);
         if (! $admin || ! $admin->isAdmin() || $admin->eliminado || $admin->activo === false) {
             Auth::logout();
             $request->session()->invalidate();
