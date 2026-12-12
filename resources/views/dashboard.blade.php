@@ -45,8 +45,9 @@
             </div>
         </section>
     </div>
-    <p class="text-muted" style="margin-top:1rem;font-size:0.9rem">
-        Los accesos marcados con ⏳ todavía se están pasando a esta versión.
-    </p>
+    @php($hayPendientesMigrar = collect([$usuario, $supervisor, $adminSecciones])->flatten(1)->filter()->flatMap(fn ($s) => $s['botones'] ?? [])->contains(fn ($b) => ! $b['migrado']))
+    @if ($hayPendientesMigrar)
+        <p class="text-muted" style="margin-top:1rem;font-size:0.9rem">Los accesos marcados con ⏳ todavía se están pasando a esta versión.</p>
+    @endif
 </div>
 @endsection

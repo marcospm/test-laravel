@@ -364,7 +364,7 @@ class VacacionesService extends AusenciaService
         }
         $this->resolver($user, $id, 'rechazar', $motivo);
         $s = $this->find($id);
-        $this->avisos->campana((int) $s->solicitante_id, 'warning', 'Tu solicitud de vacaciones '.$this->textoPeriodo($s).' ha sido rechazada.', "/vacaciones/{$id}", 'vacaciones');
+        $this->avisos->campana((int) $s->solicitante_id, 'warning', 'Tu solicitud de vacaciones '.$this->textoPeriodo($s).' ha sido rechazada. Motivo: '.trim((string) $s->motivo_rechazo), "/vacaciones/{$id}", 'vacaciones');
         $this->avisos->telegram(Policia::find($s->solicitante_id), "❌ Tu solicitud de vacaciones ha sido rechazada\n📅 ".$this->rango($s)
             ."\nMotivo rechazo: ".trim((string) $s->motivo_rechazo)."\n➡️ Cuadrante → Solicitudes / Vacaciones", 'vacaciones');
 

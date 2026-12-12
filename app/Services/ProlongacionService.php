@@ -319,7 +319,7 @@ class ProlongacionService
         }
         $this->actualizar($u, $id, 'pendiente_aprobacion', ['estado' => 'rechazada', 'rechazada_en' => now(), 'rechazada_por_id' => $u->id, 'motivo_rechazo' => trim($motivo)]);
         $s = $this->find($id);
-        $this->avisos->campana((int) $s->solicitante_id, 'warning', 'Tu prolongación de jornada del '.Fechas::corta($s->fecha).' ha sido rechazada.', "/prolongacion/{$id}", 'prolongacion');
+        $this->avisos->campana((int) $s->solicitante_id, 'warning', 'Tu prolongación de jornada del '.Fechas::corta($s->fecha).' ha sido rechazada. Motivo: '.trim($motivo), "/prolongacion/{$id}", 'prolongacion');
         $this->avisos->telegram(Policia::find($s->solicitante_id), "❌ Tu prolongación de jornada ha sido rechazada\n📅 ".Fechas::conDia($s->fecha)."\nMotivo rechazo: ".trim($motivo)."\n➡️ Cuadrante → Prolongación de jornada", 'prolongacion');
 
         return $s;

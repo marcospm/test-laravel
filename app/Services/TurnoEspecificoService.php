@@ -254,7 +254,7 @@ class TurnoEspecificoService
         $this->actualizar($u, $id, 'pendiente_aprobacion', ['estado' => 'rechazada', 'rechazada_en' => now(), 'rechazada_por_id' => $u->id, 'motivo_rechazo' => trim($motivo)]);
         $s = $this->find($id);
         $esp = $this->nombreEsp((int) $s->especialidad_id);
-        $this->avisos->campana((int) $s->solicitante_id, 'warning', "Tu turno específico ({$esp}) del ".Fechas::corta($s->fecha).' ha sido rechazado.', "/turnos-especificos/{$id}", 'turnos-especificos');
+        $this->avisos->campana((int) $s->solicitante_id, 'warning', "Tu turno específico ({$esp}) del ".Fechas::corta($s->fecha).' ha sido rechazado. Motivo: '.trim($motivo), "/turnos-especificos/{$id}", 'turnos-especificos');
         $this->avisos->telegram(Policia::find($s->solicitante_id), "❌ Tu turno extra específico ha sido rechazado\n🏷️ {$esp}\n📅 ".Fechas::conDia($s->fecha)."\nMotivo rechazo: ".trim($motivo)."\n➡️ Cuadrante → Turnos específicos", 'turnos-especificos');
 
         return $s;

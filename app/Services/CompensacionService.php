@@ -153,7 +153,7 @@ class CompensacionService extends AusenciaService
         $this->resolver($user, $id, 'rechazar', $motivo);
         $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'warning',
-            'Tu día de compensación del '.Fechas::corta($s->fecha).' ha sido rechazado.', "/compensacion/{$id}", null);
+            'Tu día de compensación del '.Fechas::corta($s->fecha).' ha sido rechazado. Motivo: '.trim($motivo), "/compensacion/{$id}", null);
 
         return $s;
     }

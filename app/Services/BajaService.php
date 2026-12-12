@@ -263,7 +263,7 @@ class BajaService extends AusenciaService
         $this->resolver($user, $id, 'rechazar', $motivo);
         $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'warning',
-            'Tu solicitud de baja del '.Fechas::corta($s->fecha_inicio).' al '.Fechas::corta($s->fecha_fin).' ha sido rechazada.', "/bajas/{$id}", 'bajas');
+            'Tu solicitud de baja del '.Fechas::corta($s->fecha_inicio).' al '.Fechas::corta($s->fecha_fin).' ha sido rechazada. Motivo: '.trim((string) $s->motivo_rechazo), "/bajas/{$id}", 'bajas');
         $this->avisos->telegram(Policia::find($s->solicitante_id), implode("\n", array_filter([
             '❌ Tu solicitud de baja ha sido rechazada', '📅 '.$this->rango($s), $this->lineaMotivo($s),
             $s->motivo_rechazo ? 'Motivo rechazo: '.trim($s->motivo_rechazo) : null, '➡️ Cuadrante → Solicitudes / Bajas',

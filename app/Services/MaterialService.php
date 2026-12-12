@@ -151,7 +151,7 @@ class MaterialService
         ComoUsuario::autorizado($u, fn () => DB::table($c['tabla'])->where('id', $id)->where('estado', 'pendiente_aprobacion')->update($cambios))
             || throw new ErrorNegocio('La solicitud ha cambiado mientras tanto. Recarga la página.');
         $txt = $aprobar ? 'aprobada' : 'rechazada';
-        $this->avisos->campana((int) $s->solicitante_id, $aprobar ? 'success' : 'warning', "Tu petición de {$c['nombre']} del ".Fechas::corta($s->fecha)." ha sido {$txt}.", "/{$tipo}/{$id}", $tipo);
+        $this->avisos->campana((int) $s->solicitante_id, $aprobar ? 'success' : 'warning', "Tu petición de {$c['nombre']} del ".Fechas::corta($s->fecha)." ha sido {$txt}.".($aprobar ? '' : ' Motivo: '.trim((string) $motivo)), "/{$tipo}/{$id}", $tipo);
         $this->avisos->telegram(Policia::find($s->solicitante_id), ($aprobar ? '✅' : '❌')." Tu petición de {$c['nombre']} ha sido {$txt}\n📅 ".Fechas::conDia($s->fecha).($aprobar ? '' : "\nMotivo: ".trim($motivo))."\n➡️ Cuadrante → ".ucfirst($c['nombre']), $tipo);
     }
 

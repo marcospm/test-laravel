@@ -185,7 +185,7 @@ class ApService extends AusenciaService
         $fecha = substr($s->fecha, 0, 10);
 
         $this->avisos->campana((int) $s->solicitante_id, 'warning',
-            'Tu solicitud de AP del '.Fechas::corta($fecha).' ha sido rechazada.', "/ap/{$id}", 'ap');
+            'Tu solicitud de AP del '.Fechas::corta($fecha).' ha sido rechazada. Motivo: '.trim((string) $s->motivo_rechazo), "/ap/{$id}", 'ap');
         $this->avisos->telegram(Policia::find($s->solicitante_id), implode("\n", array_filter([
             '❌ Tu solicitud de AP ha sido rechazada',
             '📅 '.Fechas::conDia($fecha).' · '.CuadranteMensual::labelTurno($s->turno),
