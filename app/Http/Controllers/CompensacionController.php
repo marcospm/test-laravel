@@ -36,7 +36,13 @@ class CompensacionController extends AusenciaController
         $anio = (int) substr(Fechas::hoy(), 0, 4);
         $s = $this->comp->saldo($user, $anio);
 
-        return "Saldo {$anio}: <strong>{$s['restantes']}</strong> de {$s['total']}.";
+        $txt = "Saldo {$anio}: <strong>{$s['restantes']}</strong> de {$s['total']}";
+        if (substr(Fechas::hoy(), 5, 2) === '12') {
+            $n = $this->comp->saldo($user, $anio + 1);
+            $txt .= ' · saldo '.($anio + 1).": <strong>{$n['restantes']}</strong> de {$n['total']}";
+        }
+
+        return $txt.'.';
     }
 
     protected function crear(Policia $user, array $data): object

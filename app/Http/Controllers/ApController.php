@@ -32,7 +32,14 @@ class ApController extends AusenciaController
 
     protected function resumen(Policia $user): ?string
     {
-        return 'Días que aún puedes pedir este año: <strong>'.$this->ap->diasRestantes($user, (int) substr(Fechas::hoy(), 0, 4)).'</strong>';
+        $anio = (int) substr(Fechas::hoy(), 0, 4);
+        $txt = 'Días que aún puedes pedir este año: <strong>'.$this->ap->diasRestantes($user, $anio).'</strong>';
+        // En diciembre ya se piden días del año siguiente: se enseñan los dos saldos.
+        if (substr(Fechas::hoy(), 5, 2) === '12') {
+            $txt .= ' · en '.($anio + 1).': <strong>'.$this->ap->diasRestantes($user, $anio + 1).'</strong>';
+        }
+
+        return $txt;
     }
 
     protected function crear(Policia $user, array $data): object
