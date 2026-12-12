@@ -201,10 +201,14 @@ class ApService extends AusenciaService
     {
         $s = $this->cargarCancelable($id, $user, $motivo);
         $porSolicitante = (int) $s->solicitante_id === (int) $user->id;
+        $estabaAprobada = $s->estado === 'aprobada';
 
         $this->resolver($user, $id, 'cancelar', $motivo);
         $s = $this->find($id);
         $fecha = substr($s->fecha, 0, 10);
+        if ($estabaAprobada) {
+            app(TurnoExtraService::class)->retirarCoberturas($user, 'ap', (int) $s->solicitante_id, [[$fecha, (string) CuadranteMensual::normalizar($s->turno)]]);
+        }
         $sol = Policia::find($s->solicitante_id);
         $lineas = fn (string $titulo, bool $conAgente) => implode("\n", array_filter([
             $titulo,

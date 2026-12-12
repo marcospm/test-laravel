@@ -386,6 +386,13 @@ class VacacionesService extends AusenciaService
             } catch (ErrorNegocio $e) {
                 Log::warning('Vacaciones canceladas, pero no se pudieron quitar sus vacantes', ['vacaciones' => $id, 'error' => $e->getMessage()]);
             }
+            // Las coberturas creadas desde «Ausencias por cubrir» no llevan solicitud_vacaciones_id: se buscan por agente.
+            $dias = [];
+            for ($f = substr($s->fecha_inicio, 0, 10); $f <= substr($s->fecha_fin, 0, 10); $f = date('Y-m-d', strtotime($f.' +1 day'))) {
+                $dias[] = [$f, 'dia'];
+                $dias[] = [$f, 'noche'];
+            }
+            app(TurnoExtraService::class)->retirarCoberturas($user, 'vacaciones', (int) $s->solicitante_id, $dias);
         }
         $s = $this->find($id);
         $sol = Policia::find($s->solicitante_id);

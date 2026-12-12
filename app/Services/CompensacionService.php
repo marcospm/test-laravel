@@ -160,9 +160,12 @@ class CompensacionService extends AusenciaService
 
     public function cancelar(Policia $user, int $id, string $motivo): object
     {
-        $this->cargarCancelable($id, $user, $motivo);
+        $antes = $this->cargarCancelable($id, $user, $motivo);
         $this->resolver($user, $id, 'cancelar', $motivo);
         $s = $this->find($id);
+        if (($antes->estado ?? null) === 'aprobada') {
+            app(TurnoExtraService::class)->retirarCoberturas($user, 'compensacion', (int) $s->solicitante_id, [[substr($s->fecha, 0, 10), (string) \App\Support\CuadranteMensual::normalizar($s->turno)]]);
+        }
         $this->avisos->campana((int) $s->solicitante_id, 'warning',
             'Tu día de compensación del '.Fechas::corta($s->fecha).' ha quedado cancelado.', "/compensacion/{$id}", null);
 

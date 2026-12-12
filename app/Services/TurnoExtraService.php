@@ -1043,6 +1043,65 @@ class TurnoExtraService
         return $out;
     }
 
+    /**
+     * Se ha deshecho una ausencia aprobada: su cobertura ya no hace falta. Las plazas de ese agente
+     * sin nadie asignado se quitan; si alguna ya estaba asignada, se deja y se avisa a quien aprueba
+     * al agente para que decida.
+     *
+     * @param  list<array{0:string,1:string}>  $dias  [fecha, turno]
+     */
+    public function retirarCoberturas(Policia $u, string $tipo, int $pid, array $dias): void
+    {
+        $p = Policia::find($pid);
+        $agente = (object) ['id' => $pid, 'numero' => (string) ($p?->numero_interno ?: $pid)];
+        $etiqueta = ['vacaciones' => 'las vacaciones', 'ap' => 'el AP', 'compensacion' => 'la compensación'][$tipo] ?? 'la ausencia';
+        if (! $dias) {
+            return;
+        }
+        // Una sola consulta para saber qué días tienen plazas; solo esos se revisan uno a uno.
+        $fechas = array_column($dias, 0);
+        $hay = DB::table(self::TABLA)->whereBetween('fecha', [min($fechas), max($fechas)])->get(['fecha', 'turno'])
+            ->map(fn ($v) => substr($v->fecha, 0, 10).'|'.CuadranteMensual::normalizar($v->turno))->flip();
+        $dias = array_values(array_filter($dias, fn ($d) => isset($hay[$d[0].'|'.$d[1]])));
+        foreach ($dias as [$fecha, $turno]) {
+            try {
+                [$quitadas, $asignadas, $inscritos] = ComoUsuario::autorizado($u, function () use ($fecha, $turno, $tipo, $agente) {
+                    DB::select('select pg_advisory_xact_lock(hashtext(?))', ["vacantes|{$fecha}|{$turno}"]);
+                    $g = $this->grupoDe($fecha, $turno, true);
+                    $mias = $g ? $g['vacantes']->filter(fn ($v) => self::esCoberturaDe($v, $tipo) && self::cubreA($v, $agente)) : collect();
+                    $libres = $mias->whereNull('policia_asignado_id');
+                    $quedan = $g ? $g['vacantes']->count() - $libres->count() : 0;
+                    // Si no queda ninguna plaza en ese día y turno, los apuntados se quedan sin convocatoria: se les avisa.
+                    $inscritos = $quedan === 0 ? array_column($this->inscritosActivosDe($libres), 'policiaId') : [];
+                    if ($libres->isNotEmpty()) {
+                        DB::table(self::TABLA)->whereIn('id', $libres->pluck('id'))->delete();
+                    }
+
+                    return [$libres->count(), $mias->whereNotNull('policia_asignado_id')->values(), $inscritos];
+                });
+            } catch (\Throwable $e) {
+                // La ausencia ya está deshecha: un fallo aquí no debe deshacer eso.
+                Log::warning('Ausencia deshecha, pero no se pudo quitar su cobertura', ['tipo' => $tipo, 'agente' => $pid, 'fecha' => $fecha, 'error' => $e->getMessage()]);
+
+                continue;
+            }
+            $label = CuadranteMensual::labelTurno($turno);
+            foreach ($inscritos as $i) {
+                $this->avisos->campana((int) $i, 'info', "Ya no hace falta cubrir el turno extra {$label} del ".Fechas::corta($fecha).': se ha retirado la convocatoria.', '/turnos-extra', 'turnos-extra');
+            }
+            foreach ($asignadas as $v) {
+                $quien = Policia::find($v->policia_asignado_id);
+                $texto = "Se ha deshecho {$etiqueta} del Nº {$agente->numero} del ".Fechas::corta($fecha)." ({$label}), pero su turno extra de cobertura ya está asignado a Nº ".($quien?->numero_interno ?: $v->policia_asignado_id).'. Revisa si sigue haciendo falta.';
+                foreach ($this->avisos->aprobadores($pid) as $a) {
+                    $this->avisos->campana((int) $a->id, 'warning', $texto, '/turnos-extra/local-'.$v->id, 'turnos-extra');
+                }
+            }
+            if ($quitadas) {
+                Log::info('Cobertura retirada al deshacer una ausencia', ['tipo' => $tipo, 'agente' => $pid, 'fecha' => $fecha, 'turno' => $turno, 'plazas' => $quitadas]);
+            }
+        }
+    }
+
     /** Publica la plaza que cubre una vacación, un AP o un día de compensación ya aprobado. */
     public function publicarCobertura(Policia $u, string $tipo, string $fecha, string $turno, int $pid): int
     {
