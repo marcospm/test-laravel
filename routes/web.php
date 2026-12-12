@@ -48,7 +48,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/perfil/password', [PerfilController::class, 'password'])->name('perfil.password')->middleware('throttle:5,1');
 
     // Vestuario y armamento
-    Route::prefix('{tipo}')->where(['tipo' => 'vestuario|armamento'])->name('material.')->controller(MaterialController::class)->group(function () {
+    // 'modulo:x': si x está desmarcado en «Menú del inicio», solo el admin entra (ModuloActivo).
+    Route::prefix('{tipo}')->where(['tipo' => 'vestuario|armamento'])->middleware('modulo:@tipo')->name('material.')->controller(MaterialController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/nueva', 'create')->name('create');
         Route::post('/', 'store')->middleware('throttle:10,1')->name('store');
@@ -57,13 +58,15 @@ Route::middleware('auth')->group(function () {
     });
 
     // Órdenes de servicio
-    Route::get('/ordenes-servicio', [OrdenServicioController::class, 'index'])->name('ordenes.index');
-    Route::post('/ordenes-servicio', [OrdenServicioController::class, 'store'])->middleware('throttle:10,1')->name('ordenes.store');
-    Route::post('/ordenes-servicio/{id}/telegram', [OrdenServicioController::class, 'telegram'])->whereNumber('id')->middleware('throttle:10,1')->name('ordenes.telegram');
-    Route::post('/ordenes-servicio/{id}/eliminar', [OrdenServicioController::class, 'destroy'])->whereNumber('id')->name('ordenes.destroy');
+    Route::middleware('modulo:ordenesServicio')->group(function () {
+        Route::get('/ordenes-servicio', [OrdenServicioController::class, 'index'])->name('ordenes.index');
+        Route::post('/ordenes-servicio', [OrdenServicioController::class, 'store'])->middleware('throttle:10,1')->name('ordenes.store');
+        Route::post('/ordenes-servicio/{id}/telegram', [OrdenServicioController::class, 'telegram'])->whereNumber('id')->middleware('throttle:10,1')->name('ordenes.telegram');
+        Route::post('/ordenes-servicio/{id}/eliminar', [OrdenServicioController::class, 'destroy'])->whereNumber('id')->name('ordenes.destroy');
+    });
 
     // Buzón de sugerencias
-    Route::prefix('sugerencias')->name('sugerencias.')->controller(SugerenciaController::class)->group(function () {
+    Route::prefix('sugerencias')->middleware('modulo:sugerencias')->name('sugerencias.')->controller(SugerenciaController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->middleware('throttle:10,1')->name('store');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
@@ -86,7 +89,7 @@ Route::middleware('auth')->group(function () {
         'vacaciones' => VacacionesController::class,
     ];
     foreach ($ausencias as $ruta => $ctrl) {
-        Route::prefix($ruta)->name("{$ruta}.")->controller($ctrl)->group(function () {
+        Route::prefix($ruta)->middleware("modulo:{$ruta}")->name("{$ruta}.")->controller($ctrl)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/nueva', 'create')->name('create');
             Route::get('/turnos', 'turnos')->name('turnos');
@@ -97,8 +100,8 @@ Route::middleware('auth')->group(function () {
             Route::post('/{id}/cancelar', 'cancelar')->whereNumber('id')->name('cancelar');
         });
     }
-    Route::get('/bajas/{id}/editar', [BajaController::class, 'edit'])->whereNumber('id')->name('bajas.edit');
-    Route::post('/bajas/{id}/editar', [BajaController::class, 'update'])->whereNumber('id')->name('bajas.update');
+    Route::get('/bajas/{id}/editar', [BajaController::class, 'edit'])->whereNumber('id')->middleware('modulo:bajas')->name('bajas.edit');
+    Route::post('/bajas/{id}/editar', [BajaController::class, 'update'])->whereNumber('id')->middleware('modulo:bajas')->name('bajas.update');
     Route::middleware('rol:admin')->group(function () {
         Route::get('/vacaciones/{id}/editar', [VacacionesController::class, 'edit'])->whereNumber('id')->name('vacaciones.edit');
         Route::post('/vacaciones/{id}/editar', [VacacionesController::class, 'update'])->whereNumber('id')->name('vacaciones.update');
@@ -106,7 +109,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // Cambios de turno
-    Route::prefix('cambios')->name('cambios.')->controller(CambioController::class)->group(function () {
+    Route::prefix('cambios')->middleware('modulo:cambios')->name('cambios.')->controller(CambioController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/nueva', 'create')->name('create');
         Route::get('/asignaciones', 'asignaciones')->name('asignaciones');
@@ -120,7 +123,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // Prolongación de jornada
-    Route::prefix('prolongacion')->name('prolongacion.')->controller(ProlongacionController::class)->group(function () {
+    Route::prefix('prolongacion')->middleware('modulo:prolongacion')->name('prolongacion.')->controller(ProlongacionController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/nueva', 'create')->name('create');
         Route::get('/asignar', 'asignarForm')->name('asignarForm');
@@ -136,7 +139,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // Turnos extra (Sa Pobla y otros municipios) y prioridad
-    Route::prefix('turnos-extra')->name('turnos-extra.')->controller(TurnoExtraController::class)->group(function () {
+    Route::prefix('turnos-extra')->middleware('modulo:turnosExtra')->name('turnos-extra.')->controller(TurnoExtraController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/nuevo', 'create')->name('create');
         Route::get('/vacaciones', 'vacaciones')->name('vacaciones');
@@ -148,11 +151,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/{ref}/editar', 'update')->where('ref', '(local|mun)-\d+')->name('update');
         Route::post('/{ref}/{accion}', 'accion')->where(['ref' => '(local|mun)-\d+', 'accion' => '[a-z]+'])->middleware('throttle:60,1')->name('accion');
     });
-    Route::get('/prioridad', [PrioridadController::class, 'index'])->name('prioridad.index');
-    Route::get('/prioridad/{id}', [PrioridadController::class, 'show'])->whereNumber('id')->name('prioridad.show');
+    Route::get('/prioridad', [PrioridadController::class, 'index'])->middleware('modulo:prioridadExtra')->name('prioridad.index');
+    Route::get('/prioridad/{id}', [PrioridadController::class, 'show'])->whereNumber('id')->middleware('modulo:prioridadExtra')->name('prioridad.show');
 
     // Turnos específicos (horas de especialidad) y especialidades (admin)
-    Route::prefix('turnos-especificos')->name('turnos-especificos.')->controller(TurnoEspecificoController::class)->group(function () {
+    Route::prefix('turnos-especificos')->middleware('modulo:turnosEspecificos')->name('turnos-especificos.')->controller(TurnoEspecificoController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/nuevo', 'create')->name('create');
         Route::get('/asignar', 'asignarForm')->name('asignarForm');
@@ -185,7 +188,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // Hojas de servicio (una por día y turno; cualquier agente las completa)
-    Route::prefix('hojas-servicio')->name('hojas-servicio.')->controller(\App\Http\Controllers\HojaServicioController::class)->group(function () {
+    Route::prefix('hojas-servicio')->middleware('modulo:hojasServicio')->name('hojas-servicio.')->controller(\App\Http\Controllers\HojaServicioController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
@@ -196,7 +199,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // Informes de fin de semana (comunicado de intervenciones vie–dom)
-    Route::prefix('informes-fin-de-semana')->name('informes-fds.')->controller(\App\Http\Controllers\InformeFdsController::class)->group(function () {
+    Route::prefix('informes-fin-de-semana')->middleware('modulo:informeFinDeSemana')->name('informes-fds.')->controller(\App\Http\Controllers\InformeFdsController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/nuevo', 'create')->name('create');
         Route::post('/', 'store')->name('store');
@@ -209,7 +212,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // Reportes (mismo alcance para todo el plantel)
-    Route::prefix('reportes')->name('reportes.')->controller(\App\Http\Controllers\ReporteController::class)->group(function () {
+    Route::prefix('reportes')->middleware('modulo:reportes')->name('reportes.')->controller(\App\Http\Controllers\ReporteController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/balance-servicios', 'balance')->name('balance');
         Route::get('/fin-de-semana', fn () => redirect()->route('informes-fds.index'));
@@ -217,7 +220,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // Mapa policial (cualquier agente crea y corrige apuntes y tipos)
-    Route::prefix('mapa')->name('mapa.')->controller(\App\Http\Controllers\MapaController::class)->group(function () {
+    Route::prefix('mapa')->middleware('modulo:mapa')->name('mapa.')->controller(\App\Http\Controllers\MapaController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/nuevo', 'create')->name('create');
         Route::post('/', 'store')->name('store');

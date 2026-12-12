@@ -19,7 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo('/inicio');
         // Wasmer sirve la app detrás de un proxy HTTPS.
         $middleware->trustProxies(at: '*');
-        $middleware->alias(['rol' => \App\Http\Middleware\Rol::class, 'pin.config' => \App\Http\Middleware\PinConfiguracion::class]);
+        $middleware->alias(['rol' => \App\Http\Middleware\Rol::class, 'pin.config' => \App\Http\Middleware\PinConfiguracion::class, 'modulo' => \App\Http\Middleware\ModuloActivo::class]);
         $middleware->appendToGroup('web', \App\Http\Middleware\AgenteActivo::class);
         $middleware->appendToGroup('web', \App\Http\Middleware\Inactividad::class);
     })

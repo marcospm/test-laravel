@@ -47,10 +47,15 @@ class DashboardController extends Controller
         $supervisor = $user->isSupervisor();
 
         $pendientes = rescue(fn () => app(\App\Services\PendientesService::class)->items($user), [], true);
-        $porTipo = collect($pendientes)->countBy('tipo')->all();
         $claveTipo = ['ap' => 'ap', 'bajas' => 'bajas', 'compensacion' => 'compensacion', 'vacaciones' => 'vacaciones', 'cambios' => 'cambios',
             'prolongacion' => 'prolongacion', 'turnosEspecificos' => 'turnos-especificos', 'vestuario' => 'vestuario', 'armamento' => 'armamento',
             'sugerencias' => 'sugerencias', 'hojasHorasExtra' => 'hojasHorasExtra'];
+        // Un módulo desactivado no se puede abrir (ModuloActivo): sus pendientes no se enseñan, salvo al admin.
+        if (! $admin) {
+            $moduloDe = array_flip($claveTipo);
+            $pendientes = array_values(array_filter($pendientes, fn ($p) => ! isset(AppState::MODULOS[$moduloDe[$p['tipo']] ?? '']) || $state->moduloVisible($moduloDe[$p['tipo']])));
+        }
+        $porTipo = collect($pendientes)->countBy('tipo')->all();
         // El menú de gestión (solo admin/mando) se ve siempre: ocultarlo dejaría al admin sin acceso.
         $siempre = ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios'];
         $boton = function (string $id, string $clase = 'btn-secondary') use ($state, $siempre, $porTipo, $claveTipo) {
