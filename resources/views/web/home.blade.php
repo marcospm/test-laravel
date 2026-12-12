@@ -12,7 +12,7 @@
 @php $logo = preg_match('#^https?://#', $w['hero']['logoSrc']) ? $w['hero']['logoSrc'] : asset(ltrim($w['hero']['logoSrc'], '/')); @endphp
 <div class="pl-home">
     <header class="pl-home-top">
-        <a class="pl-home-top-brand" href="{{ url('/') }}"><img src="{{ $logo }}" alt="" width="40" height="40"><span>{{ $w['brandShort'] }}</span></a>
+        <a class="pl-home-top-brand" href="{{ route('web.home') }}"><img src="{{ $logo }}" alt="" width="40" height="40"><span>{{ $w['brandShort'] }}</span></a>
         <div class="pl-home-top-actions">
             <a class="pl-home-intranet" href="{{ route('vista') }}">Quadrant</a>
             <a class="pl-home-intranet" href="{{ route('login') }}">{{ $w['intranetLabel'] }}</a>

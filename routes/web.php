@@ -26,8 +26,8 @@ use App\Http\Controllers\WebController;
 use App\Http\Controllers\VacacionesController;
 use Illuminate\Support\Facades\Route;
 
-// Web pública (portada). Con sesión iniciada, «/» lleva al inicio de la intranet.
-Route::get('/', fn () => auth()->check() ? redirect('/inicio') : app(WebController::class)->home(app(\App\Support\AppState::class)));
+// «/» lleva al login (o al inicio de la intranet si ya hay sesión). La web pública sigue en /web.
+Route::get('/', fn () => redirect(auth()->check() ? '/inicio' : '/login'));
 Route::get('/web', [WebController::class, 'home'])->name('web.home');
 Route::get('/vista', [CuadranteController::class, 'vista'])->name('vista');
 Route::get('/vista.html', [CuadranteController::class, 'vista']);
