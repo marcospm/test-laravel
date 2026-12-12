@@ -19,8 +19,8 @@
             @include('partials.actualizado')
         </div>
         <div class="cuadrante-mensual-actions d-flex gap-2 no-print">
-            <a href="{{ route('cuadrante', ['mes' => $vista['prevMonth']]) }}" class="btn btn-secondary" aria-label="Mes anterior">←</a>
-            <a href="{{ route('cuadrante', ['mes' => $vista['nextMonth']]) }}" class="btn btn-secondary" aria-label="Mes siguiente">→</a>
+            <a href="{{ route('cuadrante', ['mes' => $vista['prevMonth']]) }}" class="btn btn-secondary" aria-label="Mes anterior">← Mes anterior</a>
+            <a href="{{ route('cuadrante', ['mes' => $vista['nextMonth']]) }}" class="btn btn-secondary" aria-label="Mes siguiente">Mes siguiente →</a>
             <a href="{{ route('cuadrante', ['mes' => $vista['mes'], 'mine' => 1]) }}" class="btn btn-primary" title="Ver solo tus turnos">Mi cuadrante</a>
             <button type="button" class="btn btn-primary" onclick="window.print()">Imprimir / PDF</button>
         </div>

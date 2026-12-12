@@ -42,7 +42,7 @@ class TurnoExtraController extends Controller
 
         return [
             'ref' => "local-{$g['rep']}", 'origen' => 'local', 'turno' => $g['turno'], 'municipio' => 'Sa Pobla', 'fecha' => $g['fecha'], 'fechaFin' => $g['fecha'],
-            'horario' => CuadranteMensual::labelTurno($g['turno']), 'motivo' => $g['motivo'], 'urgente' => $g['urgente'],
+            'horario' => CuadranteMensual::labelTurno($g['turno']), 'motivo' => TurnoExtraService::motivoVisible($g['motivo']), 'urgente' => $g['urgente'],
             'plazas' => $g['plazasTotales'], 'asignados' => $g['asignadas']->pluck('policia_asignado_id')->map(fn ($i) => (int) $i)->all(),
             'inscritos' => $insc->map(fn ($i) => (int) $i->policia->id)->all(), 'estado' => $g['estado'], 'limite' => $g['limite'],
             'yoInscrito' => $insc->contains(fn ($i) => (int) $i->policia->id === $yo),

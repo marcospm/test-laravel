@@ -35,8 +35,8 @@
             <p class="text-muted">Día (06:00–18:00): 06:00–18:00 · Noche (18:00–06:00): 18:00–06:00</p>
         </div>
         <div class="cuadrante-mensual-actions d-flex gap-2 no-print">
-            <a href="{{ route('cuadrante', ['mes' => $vista['prevMonth'], 'mine' => 1]) }}" class="btn btn-secondary" aria-label="Mes anterior">←</a>
-            <a href="{{ route('cuadrante', ['mes' => $vista['nextMonth'], 'mine' => 1]) }}" class="btn btn-secondary" aria-label="Mes siguiente">→</a>
+            <a href="{{ route('cuadrante', ['mes' => $vista['prevMonth'], 'mine' => 1]) }}" class="btn btn-secondary" aria-label="Mes anterior">← Mes anterior</a>
+            <a href="{{ route('cuadrante', ['mes' => $vista['nextMonth'], 'mine' => 1]) }}" class="btn btn-secondary" aria-label="Mes siguiente">Mes siguiente →</a>
             <a href="{{ route('cuadrante', ['mes' => $vista['mes']]) }}" class="btn btn-secondary" title="Ver el cuadrante de todo el plantel">Ver plantel</a>
             <button type="button" class="btn btn-primary" onclick="window.print()">Imprimir / PDF</button>
         </div>

@@ -936,6 +936,15 @@ class TurnoExtraService
 
     // ---------------------------------------------------------------- cobertura de vacaciones
 
+    /**
+     * El motivo de una cobertura lleva « · id N» (vacacionesService.js) para saber a quién cubre.
+     * En pantalla sobra: se quita al mostrarlo, pero se guarda tal cual.
+     */
+    public static function motivoVisible(?string $motivo): string
+    {
+        return trim((string) preg_replace('/\s*·\s*id\s+\d+(?=\s*(?:·|,|$))/iu', '', (string) $motivo));
+    }
+
     private static function cubreA(object $v, object $agente): bool
     {
         $partes = array_map(fn ($x) => trim($x), preg_split('/[,·]/u', (string) $v->motivo));
