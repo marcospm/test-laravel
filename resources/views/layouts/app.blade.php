@@ -56,7 +56,7 @@
         @auth
             @if (session('impersonador_id'))
                 <div class="container"><div class="alert alert-warning d-flex justify-content-between" style="align-items:center;gap:0.75rem;flex-wrap:wrap" role="status">
-                    <span>Estás actuando como <strong>Nº {{ auth()->user()->etiqueta() }}</strong>. Todo lo que hagas quedará a su nombre.</span>
+                    <span>Estás actuando como <strong>Nº {{ auth()->user()->etiqueta() }}</strong>. Todo lo que hagas quedará a su nombre, y en Auditoría constará que lo hiciste tú.</span>
                     <form method="POST" action="{{ route('impersonacion.salir') }}">@csrf<button class="btn btn-sm btn-primary" type="submit">Volver a mi cuenta</button></form>
                 </div></div>
             @endif

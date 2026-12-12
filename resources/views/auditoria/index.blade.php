@@ -31,8 +31,12 @@
                 <tr @if ($r->accion === 'error_app') style="background:#fef2f2" @endif>
                     <td data-label="Cuándo" style="white-space:nowrap">{{ (new DateTimeImmutable($r->creado_en))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y H:i') }}</td>
                     <td data-label="Acción">{{ $A::etiqueta($r->accion) }}</td>
-                    <td data-label="Administrador">{{ $r->actor_label ?: ($r->actor_id ? '#'.$r->actor_id : '—') }}</td>
-                    <td data-label="Agente">{{ $r->objetivo_label ?: ($r->objetivo_id ? '#'.$r->objetivo_id : '—') }}</td>
+                    <td data-label="Administrador">{{ $r->actor_label ?: ($r->actor_id ? ($nombres[(int) $r->actor_id] ?? '#'.$r->actor_id) : '—') }}</td>
+                    @if ($r->es_trigger)
+                        <td data-label="Agente">@if ($r->impersonando)<span title="El administrador actuaba en nombre de este agente">como {{ $nombres[$r->impersonando] ?? '#'.$r->impersonando }}</span>@else — @endif</td>
+                    @else
+                        <td data-label="Agente">{{ $r->objetivo_label ?: ($r->objetivo_id ? '#'.$r->objetivo_id : '—') }}</td>
+                    @endif
                     <td data-label="Detalle">@if ($r->resumen)<div>{{ $r->resumen }}</div>@endif @if ($r->detalle)<div class="text-muted" style="white-space:pre-line">{{ $r->detalle }}</div>@endif</td>
                 </tr>
             @empty

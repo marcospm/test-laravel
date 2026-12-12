@@ -72,6 +72,7 @@ class CuadranteRepository
         $vista = CuadranteMensual::build($year, $month, $hoy, $dias, $ausencias, $caps, $this->ordenMiembros());
         $vista['ultimaActualizacion'] = $ultima;
         $this->marcarTutorYAjustes($vista, $mesInicio, $mesFin, $publica);
+        $this->marcarServiciosExtra($vista, $mesInicio, $mesFin);
         $this->marcarDotacion($vista, $dias, $ausencias, $mesInicio, $mesFin);
 
         return $vista;
@@ -177,6 +178,48 @@ class CuadranteRepository
                 }
             }
             unset($c);
+        }
+        unset($fila);
+    }
+
+    /**
+     * Servicio extraordinario (esServicioExtraordinario del original): el día o la noche que el agente
+     * hace porque cubre una plaza de turno extra se marca «D*» / «N*».
+     */
+    private function marcarServiciosExtra(array &$vista, string $ini, string $fin): void
+    {
+        $marcas = [];
+        try {
+            foreach (DB::table('app_vacantes')->whereNotNull('policia_asignado_id')->whereBetween('fecha', [$ini, $fin])->get(['policia_asignado_id', 'fecha', 'turno']) as $v) {
+                $t = CuadranteMensual::normalizar($v->turno);
+                if (in_array($t, ['dia', 'noche'], true)) {
+                    $marcas[(int) $v->policia_asignado_id][(int) substr((string) $v->fecha, 8, 2)][$t] = true;
+                }
+            }
+        } catch (Throwable $e) {
+            report($e);
+
+            return;
+        }
+        if (! $marcas) {
+            return;
+        }
+        foreach ($vista['filas'] as &$fila) {
+            foreach ($marcas[(int) $fila['policiaId']] ?? [] as $day => $turnos) {
+                $c = &$fila['celdas'][$day];
+                if (! $c || str_ends_with((string) $c['codigo'], '*')) {
+                    unset($c);
+
+                    continue;
+                }
+                $turno = $c['codigo'] === 'D' ? 'dia' : ($c['codigo'] === 'N' ? 'noche' : null);
+                if ($turno && isset($turnos[$turno])) {
+                    $c['codigo'] .= '*';
+                    $c['clase'] = trim(($c['clase'] ?? '').' celda-marca-srv');
+                    $c['title'] = ($c['title'] ?? '').' (servicio extraordinario)';
+                }
+                unset($c);
+            }
         }
         unset($fila);
     }

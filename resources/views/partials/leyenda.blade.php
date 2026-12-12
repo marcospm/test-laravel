@@ -10,6 +10,7 @@
     <span class="turno-badge" style="background:var(--cuad-ap-bg)">AP Asuntos propios</span>
     <span class="turno-badge" style="background:var(--cuad-compensacion-bg);color:var(--cuad-compensacion-text)">DC Compensación</span>
     <span class="turno-badge" style="background:var(--cuad-baja-bg)">B Baja</span>
+    <span class="turno-badge" style="background:var(--cuad-manana-bg);box-shadow:inset 0 0 0 2px var(--cuad-extra-border)" title="Día o noche que el agente hace por un turno extra">D* Extra</span>
     @if (! empty($vacantes))
         <span class="turno-badge leyenda-vacante">Vacante</span>
     @endif

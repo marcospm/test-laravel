@@ -77,9 +77,13 @@
     if (rango) {
         var ini = document.getElementById('f-inicio'), fin = document.getElementById('f-fin');
         var per = document.getElementById('f-periodo');
+        var turnoPeticion = 0;
         var act = function () {
             if (!ini.value || !fin.value) return;
+            var mia = ++turnoPeticion;
             pedir(ini.value, fin.value, function (i) {
+                if (mia !== turnoPeticion) return; // llegó tarde: ya hay otra fecha elegida
+
                 pintarConflictos(i.conflictos);
                 if (per && i.periodo) {
                     per.style.display = '';

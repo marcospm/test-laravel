@@ -37,6 +37,23 @@ class AuditoriaController extends Controller
                 ->orWhere('actor_label', 'ilike', '%'.$q['texto'].'%')->orWhere('objetivo_label', 'ilike', '%'.$q['texto'].'%')))
             ->orderByDesc('creado_en')->orderByDesc('id')->paginate(30)->withQueryString();
 
-        return view('auditoria.index', ['lista' => $lista, 'q' => $q, 'acciones' => DB::table('app_auditoria')->distinct()->orderBy('accion')->pluck('accion')]);
+        // Filas del trigger: objetivo_id es el id de la fila cambiada (no un agente). El agente en cuyo
+        // nombre se actuaba va en detalle.impersonando. Se ponen nombres en vez de números.
+        $ids = [];
+        foreach ($lista as $r) {
+            $r->es_trigger = $r->canal === 'trigger';
+            $r->impersonando = null;
+            if ($r->es_trigger && preg_match('/"impersonando":\s*(\d+)/', (string) $r->detalle, $m)) {
+                $r->impersonando = (int) $m[1];
+                $ids[] = $r->impersonando;
+            }
+            if (! $r->actor_label && $r->actor_id) {
+                $ids[] = (int) $r->actor_id;
+            }
+        }
+        $nombres = $ids ? DB::table('policias')->whereIn('id', array_unique($ids))->get(['id', 'numero_interno', 'username', 'nombre'])
+            ->mapWithKeys(fn ($p) => [(int) $p->id => trim(($p->numero_interno ?: $p->username).' · '.$p->nombre, ' ·')])->all() : [];
+
+        return view('auditoria.index', ['lista' => $lista, 'q' => $q, 'nombres' => $nombres, 'acciones' => DB::table('app_auditoria')->distinct()->orderBy('accion')->pluck('accion')]);
     }
 }
